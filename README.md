@@ -87,30 +87,25 @@ No backend or API keys are required — all data is stored locally on-device via
 
 ---
 
-## 🧪 Beta Testing
+## 📦 Downloads & Releases
 
-**Current version: 0.1.0-beta**
+**Current version: 2.0-stable**
 
-StudentDaily is currently in beta and is being tested on real Android devices.
+Download the latest APK directly from the official releases page:
 
-If you want to test the app:
+📥 **[Download StudentDaily 2.0-stable APK](https://github.com/GOKULNATH20072008/StudentDaily/releases/tag/2.0-stable)**
 
-1. Go to the [Releases](../../releases) page.
-2. Download the latest beta APK.
-3. Install it on an Android 8.0+ device.
-4. Report bugs or suggest features through [Issues](../../issues).
-
-> ⚠️ This is a beta release. Back up exported data before testing major updates.
+1. Go to the [StudentDaily Releases](https://github.com/GOKULNATH20072008/StudentDaily/releases/tag/2.0-stable) page.
+2. Download `app-release.apk` (or `app-debug.apk`) from the **Assets** section.
+3. Install it on an Android 8.0+ (API 26+) device.
 
 ---
 
 ## ✅ Status
 
-**Current release: 0.1.0-beta**
+**Current release: 2.0-stable**
 
-StudentDaily is currently in beta testing. The core timetable, attendance, mess menu, expense tracking, settings, local data persistence, and notification systems are implemented.
-
-The project is actively being tested and improved before a stable 1.0 release.
+StudentDaily is in stable release. The core timetable, attendance tracking, mess menu (including Snacks), expense & budget tracker, academic & GPA management, Room database migrations (v11 -> v15), and alarm notification systems are fully implemented and verified.
 
 ## 🗺️ Roadmap
 
