@@ -1,14 +1,24 @@
 package com.example.studentdaily.ui.screen
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.example.studentdaily.data.model.DayOfWeek
+import com.example.studentdaily.ui.components.CustomColorPickerDialog
 import com.example.studentdaily.ui.components.DiscardChangesDialog
 import com.example.studentdaily.ui.components.TimePickerDialog
 import com.example.studentdaily.ui.viewmodel.AttendanceViewModel
@@ -24,10 +34,14 @@ fun AddClassScreen(viewModel: AttendanceViewModel, onBack: () -> Unit) {
         try { DayOfWeek.valueOf(today) } catch (e: Exception) { DayOfWeek.MON }
     }
     var subjectName by remember { mutableStateOf("") }
+    var classCode by remember { mutableStateOf("") }
+    var subjectCode by remember { mutableStateOf("") }
     var dayOfWeek by remember { mutableStateOf(initialDay) }
+    var selectedColor by remember { mutableStateOf<Color?>(null) }
     
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
+    var showColorPicker by remember { mutableStateOf(false) }
     
     val startTimeState = rememberTimePickerState(initialHour = 9, initialMinute = 0)
     val endTimeState = rememberTimePickerState(initialHour = 10, initialMinute = 0)
@@ -42,7 +56,7 @@ fun AddClassScreen(viewModel: AttendanceViewModel, onBack: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
-    val hasChanges = subjectName.isNotBlank() || dayOfWeek != initialDay
+    val hasChanges = subjectName.isNotBlank() || classCode.isNotBlank() || subjectCode.isNotBlank() || dayOfWeek != initialDay || selectedColor != null
 
     fun handleBack() {
         if (hasChanges) {
@@ -80,6 +94,26 @@ fun AddClassScreen(viewModel: AttendanceViewModel, onBack: () -> Unit) {
                 label = { Text("Subject Name") },
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                OutlinedTextField(
+                    value = subjectCode,
+                    onValueChange = { subjectCode = it },
+                    label = { Text("Subject Code") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = classCode,
+                    onValueChange = { classCode = it },
+                    label = { Text("Class Code") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+            }
 
             ExposedDropdownMenuBox(
                 expanded = expanded,
@@ -135,9 +169,66 @@ fun AddClassScreen(viewModel: AttendanceViewModel, onBack: () -> Unit) {
                 }
             )
 
+            // Color Picker Section
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showColorPicker = true }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Theme Color", modifier = Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(selectedColor ?: MaterialTheme.colorScheme.surfaceVariant)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                if (selectedColor != null) {
+                    IconButton(onClick = { selectedColor = null }) {
+                        Icon(Icons.Default.Clear, "Clear Color")
+                    }
+                }
+            }
+
+            // Timetable Conflict Detection Banner
+            val allClasses by viewModel.allClasses.collectAsState()
+            val conflictingClass = remember(dayOfWeek, startTime, endTime, allClasses) {
+                viewModel.checkScheduleConflict(dayOfWeek, startTime, endTime, classList = allClasses)
+            }
+            if (conflictingClass != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "Schedule Conflict Detected",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            text = "Overlaps with ${conflictingClass.subjectName} (${conflictingClass.startTime} - ${conflictingClass.endTime}) on ${conflictingClass.dayOfWeek.name}.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+
             Button(
                 onClick = {
-                    viewModel.saveClass(subjectName, dayOfWeek, startTime, endTime)
+                    viewModel.saveClass(
+                        subjectName, 
+                        dayOfWeek, 
+                        startTime, 
+                        endTime, 
+                        selectedColor?.toArgb()?.toLong(),
+                        classCode.ifBlank { null },
+                        subjectCode.ifBlank { null }
+                    )
                     onBack()
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -164,6 +255,16 @@ fun AddClassScreen(viewModel: AttendanceViewModel, onBack: () -> Unit) {
         ) {
             TimePicker(state = endTimeState)
         }
+    }
+
+    if (showColorPicker) {
+        CustomColorPickerDialog(
+            onDismiss = { showColorPicker = false },
+            onColorSelected = { 
+                selectedColor = it
+                showColorPicker = false
+            }
+        )
     }
 
     if (showDiscardDialog) {

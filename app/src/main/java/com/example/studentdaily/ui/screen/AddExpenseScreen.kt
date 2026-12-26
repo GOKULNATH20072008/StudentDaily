@@ -8,35 +8,52 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.example.studentdaily.data.model.ExpenseCategory
 import com.example.studentdaily.ui.components.DiscardChangesDialog
 import com.example.studentdaily.ui.viewmodel.ExpenseViewModel
-import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddExpenseScreen(viewModel: ExpenseViewModel, onBack: () -> Unit) {
     var amount by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(ExpenseCategory.FOOD) }
+    var category by remember { mutableStateOf("FOOD") }
     var note by remember { mutableStateOf("") }
     
+    val allCategories by viewModel.allCategories.collectAsState(initial = emptyList())
+    val suggestedCategories = remember(category, allCategories) {
+        val defaults = ExpenseCategory.entries.map { it.name }
+        (defaults + allCategories).distinct()
+            .filter { it.contains(category, ignoreCase = true) }
+    }
+    
+    val initialDate = remember { LocalDate.now().toString() }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = System.currentTimeMillis()
     )
     var showDatePicker by remember { mutableStateOf(false) }
-    
-    val dateFormatter = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+
     val selectedDate = remember(datePickerState.selectedDateMillis) {
-        val date = datePickerState.selectedDateMillis?.let { Date(it) } ?: Date()
-        dateFormatter.format(date)
+        val millis = datePickerState.selectedDateMillis
+        if (millis != null) {
+            Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+        } else {
+            initialDate
+        }
     }
+
+    val parsedAmount = amount.toDoubleOrNull()
+    val isAmountValid = parsedAmount != null && parsedAmount.isFinite() && parsedAmount > 0.0
 
     var categoryExpanded by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
-    val initialDate = remember { dateFormatter.format(Date()) }
-    val hasChanges = amount.isNotBlank() || category != ExpenseCategory.FOOD || note.isNotBlank() || selectedDate != initialDate
+    val hasChanges = amount.isNotBlank() || category != "FOOD" || note.isNotBlank() || selectedDate != initialDate
 
     fun handleBack() {
         if (hasChanges) {
@@ -72,6 +89,12 @@ fun AddExpenseScreen(viewModel: ExpenseViewModel, onBack: () -> Unit) {
                 value = amount,
                 onValueChange = { amount = it },
                 label = { Text("Amount") },
+                isError = amount.isNotBlank() && !isAmountValid,
+                supportingText = if (amount.isNotBlank() && !isAmountValid) {
+                    { Text("Enter a positive amount") }
+                } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -80,25 +103,29 @@ fun AddExpenseScreen(viewModel: ExpenseViewModel, onBack: () -> Unit) {
                 onExpandedChange = { categoryExpanded = !categoryExpanded }
             ) {
                 OutlinedTextField(
-                    value = category.name,
-                    onValueChange = {},
-                    readOnly = true,
+                    value = category,
+                    onValueChange = { 
+                        category = it
+                        categoryExpanded = true
+                    },
                     label = { Text("Category") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth()
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, true).fillMaxWidth()
                 )
-                ExposedDropdownMenu(
-                    expanded = categoryExpanded,
-                    onDismissRequest = { categoryExpanded = false }
-                ) {
-                    ExpenseCategory.entries.forEach { cat ->
-                        DropdownMenuItem(
-                            text = { Text(cat.name) },
-                            onClick = {
-                                category = cat
-                                categoryExpanded = false
-                            }
-                        )
+                if (suggestedCategories.isNotEmpty()) {
+                    ExposedDropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false }
+                    ) {
+                        suggestedCategories.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat) },
+                                onClick = {
+                                    category = cat
+                                    categoryExpanded = false
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -125,12 +152,12 @@ fun AddExpenseScreen(viewModel: ExpenseViewModel, onBack: () -> Unit) {
 
             Button(
                 onClick = {
-                    val amountDouble = amount.toDoubleOrNull() ?: 0.0
+                    val amountDouble = parsedAmount ?: return@Button
                     viewModel.saveExpense(amountDouble, category, selectedDate, note.ifBlank { null })
                     onBack()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = amount.isNotBlank()
+                enabled = isAmountValid
             ) {
                 Text("Save Expense")
             }

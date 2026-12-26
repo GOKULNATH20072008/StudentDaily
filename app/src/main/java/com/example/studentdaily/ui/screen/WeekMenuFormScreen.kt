@@ -27,11 +27,16 @@ fun WeekMenuFormScreen(
     // Key is "Day_MealType"
     val menuState = remember { mutableStateMapOf<String, String>() }
     
-    // Initialize state when data is loaded
+    var initialized by remember { mutableStateOf(false) }
+
+    // Initialize state once when data is loaded so DB emissions don't wipe unsaved edits
     LaunchedEffect(allMenu) {
-        val grouped = allMenu.groupBy { "${it.dayOfWeek}_${it.mealType}" }
-        grouped.forEach { (key, menus) ->
-            menuState[key] = menus.joinToString("\n") { it.itemsText }
+        if (!initialized && allMenu.isNotEmpty()) {
+            val grouped = allMenu.groupBy { "${it.dayOfWeek}_${it.mealType}" }
+            grouped.forEach { (key, menus) ->
+                menuState[key] = menus.joinToString("\n") { it.itemsText }
+            }
+            initialized = true
         }
     }
 
@@ -82,8 +87,10 @@ fun WeekMenuFormScreen(
                             value = menuState[key] ?: "",
                             onValueChange = { menuState[key] = it },
                             label = { Text(meal.name) },
+                            placeholder = { Text("One dish per line") },
                             modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
+                            minLines = 1,
+                            maxLines = 5
                         )
                     }
                 }

@@ -14,7 +14,7 @@ enum class AttendanceStatus {
 
 @Serializable
 enum class MealType {
-    BREAKFAST, LUNCH, DINNER
+    BREAKFAST, LUNCH, SNACKS, DINNER
 }
 
 @Serializable

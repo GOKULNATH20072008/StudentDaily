@@ -24,4 +24,7 @@ interface ClassDao {
 
     @Query("SELECT * FROM classes WHERE id = :id")
     suspend fun getClassById(id: Long): ClassEntity?
+
+    @Query("DELETE FROM classes")
+    suspend fun deleteAll()
 }

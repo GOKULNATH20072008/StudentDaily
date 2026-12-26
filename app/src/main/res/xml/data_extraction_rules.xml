@@ -5,15 +5,13 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <include domain="database" path="student_daily_db" />
+        <include domain="database" path="student_daily_db-shm" />
+        <include domain="database" path="student_daily_db-wal" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <include domain="database" path="student_daily_db" />
+        <include domain="database" path="student_daily_db-shm" />
+        <include domain="database" path="student_daily_db-wal" />
     </device-transfer>
-    -->
 </data-extraction-rules>

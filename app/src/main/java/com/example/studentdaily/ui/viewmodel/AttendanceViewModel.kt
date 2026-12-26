@@ -1,15 +1,14 @@
 package com.example.studentdaily.ui.viewmodel
 
-import android.content.Context
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.studentdaily.ClassReminderManager
 import com.example.studentdaily.data.dao.AttendanceDao
 import com.example.studentdaily.data.dao.ClassDao
 import com.example.studentdaily.data.dao.SettingsDao
 import com.example.studentdaily.data.model.*
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -21,45 +20,80 @@ data class AttendanceStats(val presentCount: Int, val absentCount: Int) {
     val percentage: Float get() = if (totalCount == 0) 0f else (presentCount.toFloat() / totalCount) * 100
 }
 
+data class LeaveCalculatorResult(
+    val currentPercentage: Float,
+    val targetPercentage: Double,
+    val classesCanBunk: Int,
+    val classesToAttend: Int,
+    val isSafe: Boolean
+)
+
 class AttendanceViewModel(
     private val classDao: ClassDao,
     private val attendanceDao: AttendanceDao,
     private val settingsDao: SettingsDao,
-    context: Context
-) : ViewModel() {
-    private val reminderManager = ClassReminderManager(context)
+    application: Application
+) : AndroidViewModel(application) {
+    private val reminderManager = ClassReminderManager(application)
+    private val prefs = application.getSharedPreferences("student_daily_prefs", android.content.Context.MODE_PRIVATE)
 
-    private fun getTodayDayOfWeek(): DayOfWeek {
-        val today = LocalDate.now().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase()
+    private val _targetAttendancePercent = MutableStateFlow(
+        prefs.getFloat("target_attendance_percent", 75.0f).toDouble()
+    )
+    val targetAttendancePercent: StateFlow<Double> = _targetAttendancePercent.asStateFlow()
+
+    fun setTargetAttendancePercent(percent: Double) {
+        val clamped = percent.coerceIn(50.0, 100.0)
+        _targetAttendancePercent.value = clamped
+        prefs.edit().putFloat("target_attendance_percent", clamped.toFloat()).apply()
+    }
+
+    fun getAttendanceHistory(classId: Long): Flow<List<AttendanceEntity>> {
+        return attendanceDao.getAttendanceForClass(classId).map { list ->
+            list.sortedByDescending { it.date }
+        }
+    }
+
+    private fun dayOfWeekFor(date: LocalDate): DayOfWeek {
+        val name = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase()
         return try {
-            DayOfWeek.valueOf(today)
+            DayOfWeek.valueOf(name)
         } catch (e: Exception) {
             DayOfWeek.MON // Fallback
         }
     }
 
-    val todayClasses: Flow<List<ClassEntity>> = classDao.getClassesForDay(getTodayDayOfWeek())
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val todayClasses: StateFlow<List<ClassEntity>> = com.example.studentdaily.data.AppClock.currentDate
+        .flatMapLatest { date -> classDao.getClassesForDay(dayOfWeekFor(date)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val nextClass: Flow<ClassEntity?> = todayClasses.map { list ->
+    val nextClass: StateFlow<ClassEntity?> = todayClasses.map { list ->
         val now = LocalTime.now()
-        list.filter { 
-            LocalTime.parse(it.startTime).isAfter(now)
-        }.minByOrNull { it.startTime }
-    }
+        list.mapNotNull { entity ->
+            val parsedTime = try {
+                LocalTime.parse(entity.startTime)
+            } catch (_: Exception) {
+                null
+            }
+            if (parsedTime != null && parsedTime.isAfter(now)) entity to parsedTime else null
+        }.minByOrNull { it.second }?.first
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val allClasses: Flow<List<ClassEntity>> = classDao.getAllClasses()
+    val allClasses: StateFlow<List<ClassEntity>> = classDao.getAllClasses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val todayAttendance: Flow<Map<Long, AttendanceStatus>> = attendanceDao.getAttendanceForDate(LocalDate.now().toString()).map { list ->
-        list.associate { it.classId to it.status }
-    }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val todayAttendance: StateFlow<Map<Long, AttendanceStatus>> = com.example.studentdaily.data.AppClock.currentDate
+        .flatMapLatest { date -> attendanceDao.getAttendanceForDate(date.toString()) }
+        .map { list -> list.associate { it.classId to it.status } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val allAttendanceStats: Flow<Map<Long, AttendanceStats>> = attendanceDao.getAllAttendance().map { list ->
-        list.groupBy { it.classId }.mapValues { entry ->
-            val present = entry.value.count { it.status == AttendanceStatus.PRESENT }
-            val absent = entry.value.count { it.status == AttendanceStatus.ABSENT }
-            AttendanceStats(present, absent)
+    val allAttendanceStats: StateFlow<Map<Long, AttendanceStats>> = attendanceDao.getAllAttendanceStats().map { list ->
+        list.associate { 
+            it.classId to AttendanceStats(it.presentCount, it.absentCount)
         }
-    }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     fun getAttendanceStats(classId: Long): Flow<AttendanceStats> {
         return attendanceDao.getAttendanceForClass(classId).map { attendanceList ->
@@ -71,7 +105,7 @@ class AttendanceViewModel(
 
     fun markAttendance(classId: Long, status: AttendanceStatus) {
         viewModelScope.launch {
-            val todayDate = LocalDate.now().toString()
+            val todayDate = com.example.studentdaily.data.AppClock.currentDate.value.toString()
             val existing = attendanceDao.getAttendanceForClassOnDate(classId, todayDate)
             
             if (existing != null) {
@@ -109,18 +143,81 @@ class AttendanceViewModel(
         }
     }
 
-    fun saveClass(subjectName: String, dayOfWeek: DayOfWeek, startTime: String, endTime: String) {
+    fun saveClass(subjectName: String, dayOfWeek: DayOfWeek, startTime: String, endTime: String, colorInt: Long? = null, classCode: String? = null, subjectCode: String? = null) {
         viewModelScope.launch {
             val entity = ClassEntity(
                 subjectName = subjectName,
                 dayOfWeek = dayOfWeek,
                 startTime = startTime,
-                endTime = endTime
+                endTime = endTime,
+                colorInt = colorInt,
+                classCode = classCode,
+                subjectCode = subjectCode
             )
             val id = classDao.insert(entity)
             val newEntity = entity.copy(id = id)
             val settings = settingsDao.getSettingsSync() ?: NotificationSettingsEntity()
             reminderManager.scheduleClassAlarms(newEntity, settings)
+        }
+    }
+
+    fun calculateLeaveMargin(presentCount: Int, absentCount: Int, targetPercentage: Double = 75.0): LeaveCalculatorResult {
+        val total = presentCount + absentCount
+        val currentPct = if (total == 0) 0f else (presentCount.toFloat() / total) * 100f
+        val targetFraction = targetPercentage / 100.0
+
+        if (total == 0) {
+            return LeaveCalculatorResult(
+                currentPercentage = 0f,
+                targetPercentage = targetPercentage,
+                classesCanBunk = 0,
+                classesToAttend = 0,
+                isSafe = true
+            )
+        }
+
+        return if (currentPct >= targetPercentage) {
+            // How many consecutive classes can we bunk?
+            // (present) / (total + bunk) >= targetFraction => bunk <= (present - target * total) / target
+            val maxBunk = kotlin.math.floor((presentCount - (targetFraction * total)) / targetFraction).toInt()
+            LeaveCalculatorResult(
+                currentPercentage = currentPct,
+                targetPercentage = targetPercentage,
+                classesCanBunk = maxOf(0, maxBunk),
+                classesToAttend = 0,
+                isSafe = true
+            )
+        } else {
+            // How many consecutive classes must we attend?
+            // (present + attend) / (total + attend) >= targetFraction => attend >= (target * total - present) / (1 - target)
+            val needed = kotlin.math.ceil(((targetFraction * total) - presentCount) / (1.0 - targetFraction)).toInt()
+            LeaveCalculatorResult(
+                currentPercentage = currentPct,
+                targetPercentage = targetPercentage,
+                classesCanBunk = 0,
+                classesToAttend = maxOf(1, needed),
+                isSafe = false
+            )
+        }
+    }
+
+    fun checkScheduleConflict(
+        dayOfWeek: DayOfWeek,
+        startTime: String,
+        endTime: String,
+        excludeId: Long = 0,
+        classList: List<ClassEntity> = allClasses.value
+    ): ClassEntity? {
+        val newStart = try { LocalTime.parse(startTime) } catch (_: Exception) { return null }
+        val newEnd = try { LocalTime.parse(endTime) } catch (_: Exception) { return null }
+
+        return classList.firstOrNull { existing ->
+            if (existing.id == excludeId || existing.dayOfWeek != dayOfWeek) return@firstOrNull false
+            val exStart = try { LocalTime.parse(existing.startTime) } catch (_: Exception) { return@firstOrNull false }
+            val exEnd = try { LocalTime.parse(existing.endTime) } catch (_: Exception) { return@firstOrNull false }
+
+            // Overlap check: newStart < exEnd && newEnd > exStart
+            newStart.isBefore(exEnd) && newEnd.isAfter(exStart)
         }
     }
 }

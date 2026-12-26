@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 data class ExpenseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val amount: Double,
-    val category: ExpenseCategory,
+    val category: String,
     val date: String, // "yyyy-MM-dd"
     val note: String?
 )

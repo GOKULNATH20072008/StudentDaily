@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import com.example.studentdaily.data.model.ClassEntity
 import com.example.studentdaily.data.model.DayOfWeek
 import com.example.studentdaily.data.model.NotificationSettingsEntity
@@ -51,7 +50,7 @@ class ClassReminderManager(private val context: Context) {
             "END" -> 3
             else -> 0
         }
-        val requestCode = classEntity.id.toInt() * 10 + typeOffset
+        val requestCode = ReminderRequestCodes.classAlarm(classEntity.id, typeOffset)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             requestCode,
@@ -59,9 +58,9 @@ class ClassReminderManager(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val calendar = getNextOccurrence(classEntity, minutesBefore, isEnd)
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val calendar = getNextOccurrence(classEntity, minutesBefore, isEnd) ?: return
+
+        try {
             if (alarmManager.canScheduleExactAlarms()) {
                 alarmManager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
@@ -75,8 +74,9 @@ class ClassReminderManager(private val context: Context) {
                     pendingIntent
                 )
             }
-        } else {
-            alarmManager.setExactAndAllowWhileIdle(
+        } catch (_: SecurityException) {
+            // Fallback to inexact alarm if exact alarm permission was revoked
+            alarmManager.set(
                 AlarmManager.RTC_WAKEUP,
                 calendar.timeInMillis,
                 pendingIntent
@@ -92,7 +92,7 @@ class ClassReminderManager(private val context: Context) {
             "END" -> 3
             else -> 0
         }
-        val requestCode = classEntity.id.toInt() * 10 + typeOffset
+        val requestCode = ReminderRequestCodes.classAlarm(classEntity.id, typeOffset)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             requestCode,
@@ -102,11 +102,12 @@ class ClassReminderManager(private val context: Context) {
         alarmManager.cancel(pendingIntent)
     }
 
-    private fun getNextOccurrence(classEntity: ClassEntity, minutesBefore: Int, isEnd: Boolean): Calendar {
+    private fun getNextOccurrence(classEntity: ClassEntity, minutesBefore: Int, isEnd: Boolean): Calendar? {
         val timeStr = if (isEnd) classEntity.endTime else classEntity.startTime
         val parts = timeStr.split(":")
-        val hour = parts[0].toInt()
-        val minute = parts[1].toInt()
+        if (parts.size != 2) return null
+        val hour = parts[0].toIntOrNull()?.takeIf { it in 0..23 } ?: return null
+        val minute = parts[1].toIntOrNull()?.takeIf { it in 0..59 } ?: return null
 
         val dayOfWeekInt = when (classEntity.dayOfWeek) {
             DayOfWeek.MON -> Calendar.MONDAY

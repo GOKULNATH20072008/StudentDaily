@@ -14,4 +14,7 @@ interface ExpenseAlertDao {
 
     @Query("DELETE FROM expense_alert_state")
     suspend fun clearAll()
+
+    @Query("SELECT * FROM expense_alert_state")
+    suspend fun getAllAlertStates(): List<ExpenseAlertStateEntity>
 }

@@ -2,11 +2,12 @@ package com.example.studentdaily.data.dao
 
 import androidx.room.*
 import com.example.studentdaily.data.model.AttendanceEntity
+import com.example.studentdaily.data.model.AttendanceStatsEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AttendanceDao {
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(attendance: AttendanceEntity): Long
 
     @Update
@@ -29,4 +30,17 @@ interface AttendanceDao {
 
     @Query("SELECT * FROM attendance WHERE date = :date")
     fun getAttendanceForDate(date: String): Flow<List<AttendanceEntity>>
+
+    @Query("""
+        SELECT 
+            classId, 
+            SUM(CASE WHEN status = 'PRESENT' THEN 1 ELSE 0 END) as presentCount,
+            SUM(CASE WHEN status = 'ABSENT' THEN 1 ELSE 0 END) as absentCount
+        FROM attendance
+        GROUP BY classId
+    """)
+    fun getAllAttendanceStats(): Flow<List<AttendanceStatsEntity>>
+
+    @Query("DELETE FROM attendance")
+    suspend fun deleteAll()
 }

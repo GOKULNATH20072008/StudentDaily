@@ -12,6 +12,8 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -19,9 +21,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,6 +40,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.studentdaily.data.AppClock
 import com.example.studentdaily.data.AppDatabase
 import com.example.studentdaily.ui.NavRoutes
 import com.example.studentdaily.ui.screen.*
@@ -39,136 +48,262 @@ import com.example.studentdaily.ui.theme.StudentdailyTheme
 import com.example.studentdaily.ui.viewmodel.*
 
 class MainActivity : ComponentActivity() {
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (!isGranted && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                    }
+                )
+            }
+        }
+
+    override fun onResume() {
+        super.onResume()
+        AppClock.refresh()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
-            }
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
-            if (!alarmManager.canScheduleExactAlarms()) {
-                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                    data = Uri.fromParts("package", packageName, null)
-                }
-                startActivity(intent)
-            }
-        }
+        requestNotificationPermissionSafely()
 
         enableEdgeToEdge()
         setContent {
-            StudentdailyTheme {
-                val context = this
-                val database = remember { AppDatabase.getInstance(context) }
-                val factory = remember { ViewModelFactory(database, context.applicationContext) }
+            val context = this
+            val database = remember { AppDatabase.getInstance(context) }
+            val factory = remember { ViewModelFactory(database, application) }
 
-                val attendanceViewModel: AttendanceViewModel = viewModel(factory = factory)
-                val messViewModel: MessViewModel = viewModel(factory = factory)
-                val expenseViewModel: ExpenseViewModel = viewModel(factory = factory)
-                val backupViewModel: BackupViewModel = viewModel(factory = factory)
-                val settingsViewModel: SettingsViewModel = viewModel(factory = factory)
+            val attendanceViewModel: AttendanceViewModel = viewModel(factory = factory)
+            val messViewModel: MessViewModel = viewModel(factory = factory)
+            val expenseViewModel: ExpenseViewModel = viewModel(factory = factory)
+            val backupViewModel: BackupViewModel = viewModel(factory = factory)
+            val settingsViewModel: SettingsViewModel = viewModel(factory = factory)
+            val academicViewModel: AcademicViewModel = viewModel(factory = factory)
+            val plannerViewModel: PlannerViewModel = viewModel(factory = factory)
+            val financeViewModel: FinanceViewModel = viewModel(factory = factory)
 
+            val themeMode by settingsViewModel.themeMode.collectAsState()
+            val themeStyleKey by settingsViewModel.themeStyle.collectAsState()
+            val amoledMode by settingsViewModel.amoledMode.collectAsState()
+            val useDarkTheme = when (themeMode) {
+                "LIGHT" -> false
+                "DARK" -> true
+                else -> isSystemInDarkTheme()
+            }
+            val themeStyle = remember(themeStyleKey) {
+                com.example.studentdaily.ui.theme.ThemeStyle.fromKey(themeStyleKey)
+            }
+
+            StudentdailyTheme(
+                darkTheme = useDarkTheme,
+                themeStyle = themeStyle,
+                amoledMode = amoledMode
+            ) {
                 val navController = rememberNavController()
 
                 val tabs = listOf(
                     TabItem("Home", NavRoutes.Home.route, Icons.Default.Home),
                     TabItem("Planner", NavRoutes.Planner.route, Icons.Default.DateRange),
                     TabItem("Mess", NavRoutes.Mess.route, Icons.AutoMirrored.Filled.List),
-                    TabItem("Expenses", NavRoutes.Expenses.route, Icons.Default.ShoppingCart)
+                    TabItem("Expenses", NavRoutes.Expenses.route, Icons.Default.ShoppingCart),
+                    TabItem("Academic", NavRoutes.Academic.route, Icons.Default.School)
                 )
 
-                Scaffold(
-                    bottomBar = {
-                        val navBackStackEntry by navController.currentBackStackEntryAsState()
-                        val currentDestination = navBackStackEntry?.destination
-                        
-                        // Only show bottom bar on main tabs
-                        val showBottomBar = tabs.any { tab -> 
-                            currentDestination?.hierarchy?.any { it.route == tab.route } == true 
-                        }
+                val settings by settingsViewModel.settings.collectAsState(initial = null)
 
-                        if (showBottomBar) {
-                            NavigationBar {
-                                tabs.forEach { tab ->
-                                    NavigationBarItem(
-                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                        label = { Text(tab.label) },
-                                        selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true,
-                                        onClick = {
-                                            navController.navigate(tab.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
+                val currentSettings = settings
+                if (currentSettings != null) {
+                    val (resolvedStartRoute, initialPlannerMode) = remember(currentSettings.startDestination) {
+                        NavRoutes.resolveStartDestination(currentSettings.startDestination)
+                    }
+
+                    Scaffold(
+                        bottomBar = {
+                            val navBackStackEntry by navController.currentBackStackEntryAsState()
+                            val currentDestination = navBackStackEntry?.destination
+                            
+                            // Only show bottom bar on main tabs
+                            val showBottomBar = tabs.any { tab -> 
+                                currentDestination?.hierarchy?.any { it.route == tab.route || (it.route?.startsWith("planner") == true && tab.route.startsWith("planner")) } == true 
+                            }
+
+                            if (showBottomBar) {
+                                val isFloating = com.example.studentdaily.ui.theme.StudentTheme.shapes.floatingNavBar
+                                val navBarContent: @Composable () -> Unit = {
+                                    NavigationBar(
+                                        containerColor = if (isFloating) MaterialTheme.colorScheme.surfaceVariant else NavigationBarDefaults.containerColor,
+                                        tonalElevation = if (isFloating) 0.dp else NavigationBarDefaults.Elevation
+                                    ) {
+                                        tabs.forEach { tab ->
+                                            NavigationBarItem(
+                                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                                label = { Text(tab.label, maxLines = 1) },
+                                                selected = currentDestination?.hierarchy?.any {
+                                                    it.route == tab.route || (it.route?.startsWith("planner") == true && tab.route.startsWith("planner"))
+                                                } == true,
+                                                onClick = {
+                                                    val alreadySelected = currentDestination?.hierarchy?.any {
+                                                        it.route == tab.route ||
+                                                            (it.route?.startsWith("planner") == true && tab.route.startsWith("planner"))
+                                                    } == true
+                                                    if (!alreadySelected) {
+                                                        navController.navigate(tab.route) {
+                                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                                saveState = true
+                                                            }
+                                                            launchSingleTop = true
+                                                            restoreState = true
+                                                        }
+                                                    }
                                                 }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
+                                            )
                                         }
-                                    )
+                                    }
+                                }
+
+                                if (isFloating) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            com.example.studentdaily.ui.theme.StudentTheme.shapes.borderWidth,
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        navBarContent()
+                                    }
+                                } else {
+                                    navBarContent()
                                 }
                             }
                         }
-                    }
-                ) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = NavRoutes.Home.route,
-                        modifier = Modifier.padding(innerPadding)
-                    ) {
-                        composable(NavRoutes.Home.route) {
-                            HomeScreen(
-                                attendanceViewModel = attendanceViewModel,
-                                messViewModel = messViewModel,
-                                expenseViewModel = expenseViewModel,
-                                settingsViewModel = settingsViewModel,
-                                onNavigate = { route -> navController.navigate(route) }
-                            )
-                        }
-                        composable(NavRoutes.Planner.route) {
-                            PlannerScreen(
-                                viewModel = attendanceViewModel,
-                                onAddClass = { navController.navigate(NavRoutes.AddClass.route) }
-                            )
-                        }
-                        composable(NavRoutes.Mess.route) {
-                            MessScreen(
-                                viewModel = messViewModel,
-                                onAddMenu = { navController.navigate(NavRoutes.AddMenu.route) },
-                                onEditFullWeek = { navController.navigate(NavRoutes.WeekMenuForm.route) }
-                            )
-                        }
-                        composable(NavRoutes.Expenses.route) {
-                            ExpensesScreen(
-                                viewModel = expenseViewModel,
-                                onAddExpense = { navController.navigate(NavRoutes.AddExpense.route) }
-                            )
-                        }
-                        
-                        // Quick Add Screens
-                        composable(NavRoutes.AddClass.route) {
-                            AddClassScreen(viewModel = attendanceViewModel, onBack = { navController.popBackStack() })
-                        }
-                        composable(NavRoutes.AddMenu.route) {
-                            AddMenuScreen(viewModel = messViewModel, onBack = { navController.popBackStack() })
-                        }
-                        composable(NavRoutes.AddExpense.route) {
-                            AddExpenseScreen(viewModel = expenseViewModel, onBack = { navController.popBackStack() })
-                        }
-                        composable(NavRoutes.WeekMenuForm.route) {
-                            WeekMenuFormScreen(viewModel = messViewModel, onBack = { navController.popBackStack() })
-                        }
-                        composable(NavRoutes.Settings.route) {
-                            SettingsScreen(
-                                backupViewModel = backupViewModel,
-                                settingsViewModel = settingsViewModel,
-                                onBack = { navController.popBackStack() }
-                            )
+                    ) { innerPadding ->
+                        NavHost(
+                            navController = navController,
+                            startDestination = resolvedStartRoute,
+                            modifier = Modifier.padding(innerPadding),
+                            enterTransition = {
+                                androidx.compose.animation.fadeIn(
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = com.example.studentdaily.ui.theme.StudentMotion.PushDurationMs,
+                                        easing = com.example.studentdaily.ui.theme.StudentMotion.EaseOutCubic
+                                    )
+                                )
+                            },
+                            exitTransition = {
+                                androidx.compose.animation.fadeOut(
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = com.example.studentdaily.ui.theme.StudentMotion.PopDurationMs,
+                                        easing = com.example.studentdaily.ui.theme.StudentMotion.EaseOutCubic
+                                    )
+                                )
+                            },
+                            popEnterTransition = {
+                                androidx.compose.animation.fadeIn(
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = com.example.studentdaily.ui.theme.StudentMotion.PushDurationMs,
+                                        easing = com.example.studentdaily.ui.theme.StudentMotion.EaseOutCubic
+                                    )
+                                )
+                            },
+                            popExitTransition = {
+                                androidx.compose.animation.fadeOut(
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = com.example.studentdaily.ui.theme.StudentMotion.PopDurationMs,
+                                        easing = com.example.studentdaily.ui.theme.StudentMotion.EaseOutCubic
+                                    )
+                                )
+                            }
+                        ) {
+                            composable(NavRoutes.Home.route) {
+                                HomeScreen(
+                                    attendanceViewModel = attendanceViewModel,
+                                    messViewModel = messViewModel,
+                                    expenseViewModel = expenseViewModel,
+                                    settingsViewModel = settingsViewModel,
+                                    plannerViewModel = plannerViewModel,
+                                    onNavigate = { route -> navController.navigate(route) }
+                                )
+                            }
+                            composable(
+                                route = NavRoutes.Planner.routeDefinition,
+                                arguments = listOf(navArgument("mode") { 
+                                    type = NavType.StringType
+                                    nullable = true
+                                    defaultValue = initialPlannerMode
+                                })
+                            ) { backStackEntry ->
+                                val mode = backStackEntry.arguments?.getString("mode") ?: initialPlannerMode
+                                PlannerScreen(
+                                    viewModel = attendanceViewModel,
+                                    plannerViewModel = plannerViewModel,
+                                    initialMode = mode,
+                                    onAddClass = { navController.navigate(NavRoutes.AddClass.route) }
+                                )
+                            }
+                            composable(NavRoutes.Mess.route) {
+                                MessScreen(
+                                    viewModel = messViewModel,
+                                    onAddMenu = { navController.navigate(NavRoutes.AddMenu.route) },
+                                    onEditFullWeek = { navController.navigate(NavRoutes.WeekMenuForm.route) }
+                                )
+                            }
+                            composable(NavRoutes.Expenses.route) {
+                                FinanceScreen(viewModel = financeViewModel)
+                            }
+                            composable(NavRoutes.Academic.route) {
+                                AcademicScreen(
+                                    academicViewModel = academicViewModel,
+                                    onNavigateBack = { navController.popBackStack() }
+                                )
+                            }
+                            
+                            // Quick Add Screens
+                            composable(NavRoutes.AddClass.route) {
+                                AddClassScreen(viewModel = attendanceViewModel, onBack = { navController.popBackStack() })
+                            }
+                            composable(NavRoutes.AddMenu.route) {
+                                AddMenuScreen(viewModel = messViewModel, onBack = { navController.popBackStack() })
+                            }
+                            composable(NavRoutes.AddExpense.route) {
+                                AddExpenseScreen(viewModel = expenseViewModel, onBack = { navController.popBackStack() })
+                            }
+                            composable(NavRoutes.WeekMenuForm.route) {
+                                WeekMenuFormScreen(viewModel = messViewModel, onBack = { navController.popBackStack() })
+                            }
+                            composable(NavRoutes.Settings.route) {
+                                SettingsScreen(
+                                    backupViewModel = backupViewModel,
+                                    settingsViewModel = settingsViewModel,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    private fun requestNotificationPermissionSafely() {
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) return
+
+        if (shouldShowRequestPermissionRationale(permission)) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Notifications")
+                .setMessage("Allow notifications for class, task, exam and meal reminders.")
+                .setPositiveButton("Continue") { _, _ ->
+                    notificationPermissionLauncher.launch(permission)
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        } else {
+            notificationPermissionLauncher.launch(permission)
         }
     }
 }

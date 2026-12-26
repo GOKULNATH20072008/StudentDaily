@@ -26,6 +26,17 @@ interface MenuDao {
     @Query("SELECT * FROM menu WHERE dayOfWeek = :day AND mealType = :type LIMIT 1")
     suspend fun getMenuSync(day: DayOfWeek, type: MealType): MenuEntity?
 
+    @Query("SELECT * FROM menu WHERE dayOfWeek = :day AND mealType = :type")
+    suspend fun getMenusForDayAndMealSync(day: DayOfWeek, type: MealType): List<MenuEntity>
+
     @Query("DELETE FROM menu")
     suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(menus: List<MenuEntity>) {
+        deleteAll()
+        if (menus.isNotEmpty()) {
+            upsertAll(menus)
+        }
+    }
 }

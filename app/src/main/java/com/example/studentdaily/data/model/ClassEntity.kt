@@ -11,5 +11,8 @@ data class ClassEntity(
     val subjectName: String,
     val dayOfWeek: DayOfWeek,
     val startTime: String, // "HH:mm"
-    val endTime: String    // "HH:mm"
+    val endTime: String,   // "HH:mm"
+    val colorInt: Long? = null,
+    val classCode: String? = null,
+    val subjectCode: String? = null
 )

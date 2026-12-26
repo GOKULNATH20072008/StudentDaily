@@ -17,7 +17,10 @@ import kotlinx.serialization.Serializable
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("classId")]
+    indices = [
+        Index("classId"),
+        Index(value = ["classId", "date"], unique = true)
+    ]
 )
 data class AttendanceEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

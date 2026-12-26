@@ -24,5 +24,6 @@ data class NotificationSettingsEntity(
     val threshold100: Boolean = true,
     val thresholdOver: Boolean = true,
     val soundEnabled: Boolean = true,
-    val vibrationEnabled: Boolean = true
+    val vibrationEnabled: Boolean = true,
+    val startDestination: String = "home"
 )

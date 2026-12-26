@@ -1,7 +1,11 @@
 package com.example.studentdaily.ui.components
 
+    import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -9,9 +13,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.example.studentdaily.data.model.*
-import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -23,10 +32,16 @@ fun EditClassDialog(
     onDelete: (ClassEntity) -> Unit
 ) {
     var subjectName by remember { mutableStateOf(classEntity.subjectName) }
+    var classCode by remember { mutableStateOf(classEntity.classCode ?: "") }
+    var subjectCode by remember { mutableStateOf(classEntity.subjectCode ?: "") }
     var dayOfWeek by remember { mutableStateOf(classEntity.dayOfWeek) }
+    var selectedColor by remember { 
+        mutableStateOf(classEntity.colorInt?.let { Color(it.toInt()) }) 
+    }
     
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
+    var showColorPicker by remember { mutableStateOf(false) }
     
     // Safe parsing of time strings
     val startParts = remember(classEntity.startTime) {
@@ -97,6 +112,26 @@ fun EditClassDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    OutlinedTextField(
+                        value = subjectCode,
+                        onValueChange = { subjectCode = it },
+                        label = { Text("Subject Code") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = classCode,
+                        onValueChange = { classCode = it },
+                        label = { Text("Class Code") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                }
+
                 ExposedDropdownMenuBox(
                     expanded = expanded,
                     onExpandedChange = { expanded = !expanded }
@@ -150,6 +185,30 @@ fun EditClassDialog(
                         }
                     }
                 )
+
+                // Color Picker Section
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showColorPicker = true }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Theme Color", modifier = Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(selectedColor ?: MaterialTheme.colorScheme.surfaceVariant)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    if (selectedColor != null) {
+                        IconButton(onClick = { selectedColor = null }) {
+                            Icon(Icons.Default.Clear, "Clear Color")
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -158,7 +217,10 @@ fun EditClassDialog(
                     subjectName = subjectName,
                     dayOfWeek = dayOfWeek,
                     startTime = startTime,
-                    endTime = endTime
+                    endTime = endTime,
+                    colorInt = selectedColor?.toArgb()?.toLong(),
+                    classCode = classCode.ifBlank { null },
+                    subjectCode = subjectCode.ifBlank { null }
                 ))
                 onDismiss()
             }) { Text("Update") }
@@ -191,6 +253,16 @@ fun EditClassDialog(
         ) {
             TimePicker(state = endTimeState)
         }
+    }
+
+    if (showColorPicker) {
+        CustomColorPickerDialog(
+            onDismiss = { showColorPicker = false },
+            onColorSelected = { 
+                selectedColor = it
+                showColorPicker = false
+            }
+        )
     }
 }
 
@@ -446,18 +518,29 @@ fun EditExpenseDialog(
     var category by remember { mutableStateOf(expenseEntity.category) }
     var note by remember { mutableStateOf(expenseEntity.note ?: "") }
     
-    val dateFormatter = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
-    val initialDate = remember { dateFormatter.parse(expenseEntity.date) ?: Date() }
-    
+    val initialMillis = remember(expenseEntity.date) {
+        try {
+            LocalDate.parse(expenseEntity.date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        } catch (_: Exception) {
+            System.currentTimeMillis()
+        }
+    }
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialDate.time
+        initialSelectedDateMillis = initialMillis
     )
     var showDatePicker by remember { mutableStateOf(false) }
-    
+
     val selectedDate = remember(datePickerState.selectedDateMillis) {
-        val date = datePickerState.selectedDateMillis?.let { Date(it) } ?: Date()
-        dateFormatter.format(date)
+        val millis = datePickerState.selectedDateMillis
+        if (millis != null) {
+            Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+        } else {
+            expenseEntity.date
+        }
     }
+
+    val parsedAmount = amount.toDoubleOrNull()
+    val isAmountValid = parsedAmount != null && parsedAmount.isFinite() && parsedAmount > 0.0
 
     var categoryExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -503,25 +586,34 @@ fun EditExpenseDialog(
                     onExpandedChange = { categoryExpanded = !categoryExpanded }
                 ) {
                     OutlinedTextField(
-                        value = category.name,
-                        onValueChange = {},
-                        readOnly = true,
+                        value = category,
+                        onValueChange = { 
+                            category = it
+                            categoryExpanded = true
+                        },
                         label = { Text("Category") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth()
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, true).fillMaxWidth()
                     )
-                    ExposedDropdownMenu(
-                        expanded = categoryExpanded,
-                        onDismissRequest = { categoryExpanded = false }
-                    ) {
-                        ExpenseCategory.entries.forEach { cat ->
-                            DropdownMenuItem(
-                                text = { Text(cat.name) },
-                                onClick = {
-                                    category = cat
-                                    categoryExpanded = false
-                                }
-                            )
+                    
+                    val suggestions = remember(category) {
+                        ExpenseCategory.entries.map { it.name }.filter { it.contains(category, ignoreCase = true) }
+                    }
+                    
+                    if (suggestions.isNotEmpty()) {
+                        ExposedDropdownMenu(
+                            expanded = categoryExpanded,
+                            onDismissRequest = { categoryExpanded = false }
+                        ) {
+                            suggestions.forEach { cat ->
+                                DropdownMenuItem(
+                                    text = { Text(cat) },
+                                    onClick = {
+                                        category = cat
+                                        categoryExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -548,16 +640,19 @@ fun EditExpenseDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                val amountDouble = amount.toDoubleOrNull() ?: 0.0
-                onUpdate(expenseEntity.copy(
-                    amount = amountDouble,
-                    category = category,
-                    date = selectedDate,
-                    note = note.ifBlank { null }
-                ))
-                onDismiss()
-            }) { Text("Update") }
+            Button(
+                onClick = {
+                    val amountDouble = parsedAmount ?: return@Button
+                    onUpdate(expenseEntity.copy(
+                        amount = amountDouble,
+                        category = category.trim().ifBlank { "OTHER" },
+                        date = selectedDate,
+                        note = note.ifBlank { null }
+                    ))
+                    onDismiss()
+                },
+                enabled = isAmountValid
+            ) { Text("Update") }
         },
         dismissButton = {
             Row {
