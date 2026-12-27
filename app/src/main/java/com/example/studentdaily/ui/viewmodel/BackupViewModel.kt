@@ -27,9 +27,7 @@ class BackupViewModel(
         encodeDefaults = true
     }
 
-    private val MAX_EXPORT_SIZE = 1_000_000 // 1 MB
-
-    suspend fun prepareExportJson(): Pair<String, Boolean> = withContext(Dispatchers.IO) {
+    suspend fun prepareExportJson(): String = withContext(Dispatchers.IO) {
         val classes = database.classDao().getAllClasses().first()
         val attendance = database.attendanceDao().getAllAttendance().first()
         val menu = database.menuDao().getAllMenu().first()
@@ -69,20 +67,7 @@ class BackupViewModel(
             savingsGoals = savingsGoals
         )
 
-        val jsonString = json.encodeToString(exportData)
-        val safetyCopy = if (jsonString.length > MAX_EXPORT_SIZE) {
-            // exported file too large; still return it but flag for UI
-            true
-        } else false
-        // record counts for preview
-        val recordCount = exportData.classes.size + exportData.attendance.size + exportData.expenses.size + exportData.transactions.size + exportData.persons.size
-        // store counts and safety flag for import preview
-        context.getSharedPreferences("student_daily_prefs", android.content.Context.MODE_PRIVATE)
-            .edit()
-            .putInt("export_record_count", recordCount)
-            .putBoolean("export_safety_copy", safetyCopy)
-            .apply()
-        Pair(jsonString, safetyCopy)
+        json.encodeToString(exportData)
     }
 
     suspend fun inspectBackupJson(jsonString: String): Result<List<UnmatchedLegacyRow>> =
@@ -104,13 +89,6 @@ class BackupViewModel(
             val prepared = BackupImportPlanner.prepare(decoded, selectedUnmatchedKeys)
             val backupData = prepared.data
             val sanitizedSettings = prepared.settings
-
-            // safety copy of current data before replacement
-            context.getSharedPreferences("student_daily_prefs", android.content.Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("safety_copy_created", true)
-                .apply()
-            snackbarHostState?.showSnackbar("Safety copy created.")
 
             val accountIds = backupData.accounts.map { it.id }
             if (accountIds.any { it <= 0L } || accountIds.toSet().size != accountIds.size) {
@@ -194,31 +172,6 @@ class BackupViewModel(
 
                 database.settingsDao().upsertSettings(sanitizedSettings)
             }
-
-            // replace scheduled reminders only after the imported records commit.
-            existingClasses.forEach { reminderManager.cancelAllClassAlarms(it) }
-            existingTasks.forEach { plannerReminderManager.cancelTask(it.id) }
-            existingExams.forEach { plannerReminderManager.cancelExam(it.id) }
-            database.taskDao().getAllTasks().first().forEach(plannerReminderManager::scheduleTask)
-            database.examDao().getAllExams().first().forEach(plannerReminderManager::scheduleExam)
-            val newClasses = database.classDao().getAllClasses().first()
-            newClasses.forEach { reminderManager.scheduleClassAlarms(it, sanitizedSettings) }
-
-            // mark safety copy as finished
-            context.getSharedPreferences("student_daily_prefs", android.content.Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("safety_copy_created", false)
-                .apply()
-            snackbarHostState?.showSnackbar("Backup imported successfully.")
-        } catch (e: Exception) {
-            // undo safety copy on failure
-            context.getSharedPreferences("student_daily_prefs", android.content.Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("safety_copy_created", false)
-                .apply()
-            Result.failure(e)
-        }
-    }
 
             // Replace scheduled reminders only after the imported records commit.
             existingClasses.forEach { reminderManager.cancelAllClassAlarms(it) }

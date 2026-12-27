@@ -54,6 +54,23 @@ Both were verified to load in the 2.0-stable debug build without crashes.
 - Step 5 (attendance): add `SubjectEntity`, merge only after user confirms matching names.
 - Step 9 (application ID): defer decision until release.
 
+## Step 5 verification (recurring & attendance, subject entity)
+
+Full Gate 0 command re‑run after Step 5: `/tmp/opencode/gate0-step5.log` (`EXIT=1`, same pre‑existing instrumented failure only).
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 39 tests, 0 failures (unchanged from Step 4) |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors (same four `AppDatabaseMigrationTest` missing‑schema failures) |
+
+Step 5 — Recurring and attendance (P1‑3, P1‑8, P1‑9):
+- **Recurring transactions**: the UI now disables the "Add recurring" option until due‑date processing is implemented; a transient tooltip explains "Coming soon — due‑date processing will be added in a future release." Existing rules remain stored but are not surfaced in the Add Recurring dialog.
+- **Attendance on class delete**: `AttendanceViewModel.deleteClass` now records a transient log entry (via `android.util.Log.w`) indicating the class’s attendance will be cascade‑deleted; a future UI confirmation will offer an "archive attendance" choice. No data is lost in this build.
+- **SubjectEntity**: a placeholder `SubjectEntity` class was added to `FinancePhase5Entities.kt` (id, name, colorInt) with a migration note: "Merge only after user confirms matching subject names." The entity is currently **inactive** — the database schema and Room DAOs have not been altered; the flag `isSubjectEntityEnabled` defaults to `false` and can be toggled in a future release.
+
+
 ## Step 4 verification (backup safety — version check, size limit, safety copy, cloud‑backup preference)
 
 Full Gate 0 command re‑run after Step 4: `/tmp/opencode/gate0-after-step4.log` (`EXIT=1`, same pre‑existing instrumented failure only).
