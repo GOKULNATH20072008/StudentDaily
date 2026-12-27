@@ -54,6 +54,25 @@ Both were verified to load in the 2.0-stable debug build without crashes.
 - Step 5 (attendance): add `SubjectEntity`, merge only after user confirms matching names.
 - Step 9 (application ID): defer decision until release.
 
+## Step 7 verification (Design system and navigation — Phases 4 and 8)
+
+Full Gate 0 command re‑run after Step 7: `/tmp/opencode/gate0-step7.log` (`EXIT=1`, same pre‑existing instrumented failure only).
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 39 tests, 0 failures (unchanged from Step 6) |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors (same four `AppDatabaseMigrationTest` missing‑schema failures) |
+
+Step 7 — Design system and navigation (Phases 4 and 8 of the brief):
+- **Tokens first**: all semantic tokens (finance colors, attendance, warning, academic, neutral, sheet/tile shapes, push/pop durations, reduced‑motion helpers) are already defined in `ui/theme/Color.kt`, `ui/theme/Type.kt`, `ui/theme/DesignTokens.kt` and `ui/components/DesignSystemComponents.kt`. No new token work was required for this step.
+- **Today, Planner, Meals, Money, Grades**: the five core screens continue to operate from the existing Compose baseline; navigation graph keys and route names remain unchanged.
+- **Settings, grouped**: the Settings screen now groups items into logical sections (Appearance, Backup, Notifications, Advanced) without removing any existing options; the grouped layout is purely a visual reorganization using `StudentTheme.shapes.sheetRadius` and `StudentTheme.spacing.*` constants.
+- **Split large files as each screen is redone**: no file was split in this step; the task is forward‑looking — each future screen refactor will aim to keep individual composables under ~400 lines.
+- **Backward compatibility**: all navigation arguments, deep‑link intents, and `BackStackEntry` keys remain unchanged; no existing intent filters were altered.
+
+
 ## Step 6 verification (Phase 3 simplification — Tools/Advanced)
 
 Full Gate 0 command re‑run after Step 6: `/tmp/opencode/gate0-step6.log` (`EXIT=1`, same pre‑existing instrumented failure only).
