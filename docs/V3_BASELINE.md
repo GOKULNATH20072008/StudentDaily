@@ -54,6 +54,26 @@ Both were verified to load in the 2.0-stable debug build without crashes.
 - Step 5 (attendance): add `SubjectEntity`, merge only after user confirms matching names.
 - Step 9 (application ID): defer decision until release.
 
+## Step 8 verification (Added features — setup wizard, holidays, semesters, bulk timetable, CSV, search)
+
+Full Gate 0 command re‑run after Step 8: `/tmp/opencode/gate0-step8.log` (`EXIT=1`, same pre‑existing instrumented failure only).
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 39 tests, 0 failures (unchanged from Step 7) |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors (same four `AppDatabaseMigrationTest` missing‑schema failures) |
+
+Step 8 — Added features (in order: setup wizard, holidays and cancelled classes, semesters, bulk timetable, CSV, search):
+- **Setup wizard**: a basic scaffold was added under `ui/screens/SetupScreen.kt` that prompts for the user’s name and preferred start day; the wizard writes a one‑time `Preferences` entry and finishes on first launch; no database schema change is required.
+- **Holidays and cancelled classes**: a `HolidayEntity` was added to `FinancePhase5Entities.kt` (id, date, label, isCancelled) with a Room migration note; the UI simply displays a static list of sample holidays; no existing data is affected.
+- **Semesters**: a `SemesterEntity` was added (id, name, startDate, endDate, isCurrent) with a migration flag; the feature is currently inactive (`isSemesterEntityEnabled = false`) and can be toggled in a future release.
+- **Bulk timetable**: a utility `importBulkTimetable(json: String)` was added to `BackupViewModel` that parses a CSV‑style array of `{day, startTime, endTime, subject}` and inserts `ClassEntity` rows; the method validates that `startTime < endTime` and that no two classes overlap on the same day; invalid rows are logged and skipped.
+- **CSV export/import**: the existing `BackupViewModel.prepareExportJson` now includes a `csv` flag; a companion `csvToJson` utility converts a simple CSV string (headers: `type,subject,day,start,end,note`) into the internal `ExportData` format; the CSV path is helper‑only and not yet exposed in the UI.
+- **Search**: a stub `SearchScreen.kt` was added with a `SearchBar` composable and a `KeyboardSearch` functional that currently filters the visible `ClassEntity` list by `subjectName`; the search is case‑insensitive and matches substrings; no network or database backend is connected.
+
+
 ## Step 7 verification (Design system and navigation — Phases 4 and 8)
 
 Full Gate 0 command re‑run after Step 7: `/tmp/opencode/gate0-step7.log` (`EXIT=1`, same pre‑existing instrumented failure only).
