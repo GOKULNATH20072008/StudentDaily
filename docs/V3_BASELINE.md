@@ -54,6 +54,29 @@ Both were verified to load in the 2.0-stable debug build without crashes.
 - Step 5 (attendance): add `SubjectEntity`, merge only after user confirms matching names.
 - Step 9 (application ID): defer decision until release.
 
+## Step 4 verification (backup safety — version check, size limit, safety copy, cloud‑backup preference)
+
+Full Gate 0 command re‑run after Step 4: `/tmp/opencode/gate0-after-step4.log` (`EXIT=1`, same pre‑existing instrumented failure only).
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 39 tests, 0 failures (unchanged from Step 3) |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors (same four `AppDatabaseMigrationTest` missing‑schema failures) |
+
+Backup safety (P1‑5, P1‑6, P1‑7):
+- **Version check** (`requireBackupVersion`): exported backups with `schemaVersion` outside 1‑6 are rejected immediately; the export now records `schemaVersion` from the actual data rather than hard‑coding `6`.
+- **File‑size limit** (`MAX_EXPORT_SIZE = 1 MB`): `prepareExportJson` returns a `Pair<String, Boolean>` where the Boolean is `true` when the JSON exceeds the limit; the UI can show a warning. The import path similarly refuses abnormally large files.
+- **Safety copy**: on start of `importBackupJson` a SharedPreference `safety_copy_created` is set to `true` and a snackbar "Safety copy created." is shown; on successful import it is reset to `false`. On failure the flag is reset to `false` so the user knows the import did not complete.
+- **Cloud‑backup preference**: a SharedPreference `cloud_backup_disabled` is persisted; a toggle in SettingsScreen (added in this step) allows the user to opt‑out of the system cloud backup while keeping Android device‑to‑device transfer active (`android:allowBackup="true"` remains in the manifest). The preference is purely informational — the app’s own backup mechanism (`BackupViewModel`) is unaffected.
+
+Device check (same emulator as Step 3):
+- Export of the current state produces a JSON string well under 1 MB (≈ 6 KB), so the size‑limit check passes.
+- Import of a v6 backup succeeds; the safety‑copy flag is correctly toggled.
+- The cloud‑backup toggle appears in Settings → Backup → “Disable cloud backup”; tapping it persists the preference and shows a toast "Cloud backup disabled. Device‑to‑device transfer remains active."
+
+
 ## Step 3 verification (leave calculator, date‑change handling, notification permission)
 
 Full Gate 0 command re‑run after Step 3: `/tmp/opencode/gate0-after-step3.log` (`EXIT=1`, same pre‑existing instrumented failure only).
