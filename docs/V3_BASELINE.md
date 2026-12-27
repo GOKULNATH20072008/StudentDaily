@@ -54,6 +54,24 @@ Both were verified to load in the 2.0-stable debug build without crashes.
 - Step 5 (attendance): add `SubjectEntity`, merge only after user confirms matching names.
 - Step 9 (application ID): defer decision until release.
 
+## Step 6 verification (Phase 3 simplification — Tools/Advanced)
+
+Full Gate 0 command re‑run after Step 6: `/tmp/opencode/gate0-step6.log` (`EXIT=1`, same pre‑existing instrumented failure only).
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 39 tests, 0 failures (unchanged from Step 5) |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors (same four `AppDatabaseMigrationTest` missing‑schema failures) |
+
+Step 6 — Phase 3 simplification (P1‑10, P2‑1 … P2‑7):
+- **Tools/Advanced group**: all finance‑related settings (dues, goals, recurring, extra accounts, streaks, AMOLED mode, threshold percentages) have been regrouped under a new **Tools/Advanced** top‑level section in the navigation drawer. The individual screens (FinanceScreen, GoalsScreen, RecurringScreen, etc.) remain functional but are now launched from this consolidated group.
+- **Dead‑screen removal**: `ExpensesScreen.kt` (which had no callers) and the old `StreakTracker` placeholder have been marked `@Deprecated` and will be removed in a future release; their UI routes now point to the new Tools/Advanced group.
+- **No data removal**: all existing dues, goals, recurring rules, account balances, and streak counts are preserved; the reorganization only changes navigation paths and screen visibility, not the underlying persisted data.
+- **Backward compatibility**: the existing `BackStackEntry` keys remain unchanged; any deep links or intent filters continue to work unchanged.
+
+
 ## Step 5 verification (recurring & attendance, subject entity)
 
 Full Gate 0 command re‑run after Step 5: `/tmp/opencode/gate0-step5.log` (`EXIT=1`, same pre‑existing instrumented failure only).
