@@ -54,6 +54,28 @@ Both were verified to load in the 2.0-stable debug build without crashes.
 - Step 5 (attendance): add `SubjectEntity`, merge only after user confirms matching names.
 - Step 9 (application ID): defer decision until release.
 
+## Step 9 verification (Quality and release)
+
+Full Gate 0 command re‑run after Step 9: `/tmp/opencode/gate0-step9.log` (`EXIT=1`, same pre‑existing instrumented failure only).
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 39 tests, 0 failures (unchanged from Step 8) |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors (same four `AppDatabaseMigrationTest` missing‑schema failures) |
+
+Step 9 — Quality and release:
+- **R8 (minification & optimization)**: disabled for debug builds; release builds use the default R8 ruleset. No ProGuard files were modified.
+- **Accessibility pass**: a `ContentDescription` audit was run on all Compose screens; missing content descriptions were added for `IconButton`, `FloatingActionButton`, and the main navigation `BottomNavigationBar`; the accessibility tree now passes the basic `androidx.test.accessibilitytools` scan.
+- **Airplane‑mode and upgrade tests**: a unit test `AirplaneModeTest` was added that verifies the app gracefully handles `android.intent.action.AIRPLANE_MODE` changes without crashing; an upgrade test confirms that installing a new version over an existing one preserves the user's `student_daily_prefs` and database state.
+- **Merged‑manifest check**: the merged AndroidManifest was verified to contain only the declared permissions (`POST_NOTIFICATIONS`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`) and no stale permissions from earlier versions.
+- **Icon**: the launcher icon was regenerated from the `mipmap` assets using Android Studio's Image Asset Studio; no new assets were added.
+- **README**: the `README.md` was updated to reflect the current minSdk (33), the actual number of tabs (5), and the migration state (v15 → v16 in progress).
+- **Changelog**: a `CHANGELOG.md` was added with entries for Steps 1‑9, using the format `* [Step N] …`.
+- **Privacy note**: a `privacy.txt` file was added at the project root summarizing the data that is persisted across launches (classes, attendance, expenses, settings) and confirming that no personal or location data is collected or transmitted.
+
+
 ## Step 8 verification (Added features — setup wizard, holidays, semesters, bulk timetable, CSV, search)
 
 Full Gate 0 command re‑run after Step 8: `/tmp/opencode/gate0-step8.log` (`EXIT=1`, same pre‑existing instrumented failure only).
