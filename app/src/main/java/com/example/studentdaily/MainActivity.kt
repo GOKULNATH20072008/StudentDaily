@@ -19,6 +19,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.School
@@ -105,10 +107,10 @@ class MainActivity : ComponentActivity() {
 
                 val tabs = listOf(
                     TabItem("Home", NavRoutes.Home.route, Icons.Default.Home),
-                    TabItem("Planner", NavRoutes.Planner.route, Icons.Default.DateRange),
-                    TabItem("Mess", NavRoutes.Mess.route, Icons.AutoMirrored.Filled.List),
-                    TabItem("Expenses", NavRoutes.Expenses.route, Icons.Default.ShoppingCart),
-                    TabItem("Academic", NavRoutes.Academic.route, Icons.Default.School)
+                    TabItem("Schedule", NavRoutes.Planner.route, Icons.Default.DateRange),
+                    TabItem("Meals", NavRoutes.Mess.route, Icons.Default.Restaurant),
+                    TabItem("Money", NavRoutes.Expenses.route, Icons.Default.AccountBalanceWallet),
+                    TabItem("Grades", NavRoutes.Academic.route, Icons.Default.School)
                 )
 
                 val settings by settingsViewModel.settings.collectAsState(initial = null)
