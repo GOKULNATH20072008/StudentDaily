@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.studentdaily.NotificationPermissionState
+import com.example.studentdaily.data.UnmatchedLegacyRow
 import com.example.studentdaily.ui.viewmodel.BackupViewModel
 import com.example.studentdaily.ui.viewmodel.SettingsViewModel
 import com.example.studentdaily.ui.components.ConfirmActionSheet
@@ -54,7 +55,27 @@ fun SettingsScreen(
     val settings by settingsViewModel.settings.collectAsState(initial = null)
     var showResetDialog by remember { mutableStateOf(false) }
     var showImportConfirmDialog by remember { mutableStateOf<String?>(null) }
+    var showUnmatchedReviewDialog by remember { mutableStateOf(false) }
+    var unmatchedRows by remember { mutableStateOf<List<UnmatchedLegacyRow>>(emptyList()) }
+    var selectedUnmatchedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var isBackupBusy by remember { mutableStateOf(false) }
+
+    fun runBackupImport(json: String, selectedKeys: Set<String>) {
+        scope.launch {
+            isBackupBusy = true
+            try {
+                val result = backupViewModel.importBackupJson(json, selectedKeys)
+                if (result.isSuccess) {
+                    snackbarHostState.showSnackbar("Backup imported successfully.")
+                } else {
+                    val reason = result.exceptionOrNull()?.localizedMessage ?: "The file may be invalid or corrupted."
+                    snackbarHostState.showSnackbar("Unable to import backup: $reason")
+                }
+            } finally {
+                isBackupBusy = false
+            }
+        }
+    }
 
     val alarmManager = remember(context) {
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -96,29 +117,93 @@ fun SettingsScreen(
     }
 
     val pendingImportJson = showImportConfirmDialog
-    if (pendingImportJson != null) {
+    if (pendingImportJson != null && showUnmatchedReviewDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showUnmatchedReviewDialog = false
+                showImportConfirmDialog = null
+            },
+            title = { Text("Review Unmatched Rows") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "These backup rows reference missing classes, accounts or people. Select only the rows you want to import; placeholder entries will be created for selected rows.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        unmatchedRows.forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = row.key in selectedUnmatchedKeys,
+                                    onCheckedChange = { checked ->
+                                        selectedUnmatchedKeys = if (checked) {
+                                            selectedUnmatchedKeys + row.key
+                                        } else {
+                                            selectedUnmatchedKeys - row.key
+                                        }
+                                    }
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${row.kind.label}: ${row.title}",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text(
+                                        listOfNotNull(row.detail.takeIf { it.isNotBlank() }, row.reason)
+                                            .joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBackupBusy,
+                    onClick = {
+                        val selected = selectedUnmatchedKeys
+                        showUnmatchedReviewDialog = false
+                        showImportConfirmDialog = null
+                        runBackupImport(pendingImportJson, selected)
+                    }
+                ) {
+                    Text("Import ${selectedUnmatchedKeys.size}/${unmatchedRows.size}")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showUnmatchedReviewDialog = false
+                        showImportConfirmDialog = null
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    } else if (pendingImportJson != null) {
         AlertDialog(
             onDismissRequest = { showImportConfirmDialog = null },
             title = { Text("Import Backup?") },
             text = { Text("Importing this backup will replace your current StudentDaily data. Continue?") },
             confirmButton = {
                 Button(
+                    enabled = !isBackupBusy,
                     onClick = {
                         showImportConfirmDialog = null
-                        scope.launch {
-                            isBackupBusy = true
-                            try {
-                                val result = backupViewModel.importBackupJson(pendingImportJson)
-                                if (result.isSuccess) {
-                                    snackbarHostState.showSnackbar("Backup imported successfully.")
-                                } else {
-                                    val reason = result.exceptionOrNull()?.localizedMessage ?: "The file may be invalid or corrupted."
-                                    snackbarHostState.showSnackbar("Unable to import backup: $reason")
-                                }
-                            } finally {
-                                isBackupBusy = false
-                            }
-                        }
+                        runBackupImport(pendingImportJson, emptySet())
                     }
                 ) {
                     Text("Import")
@@ -180,7 +265,18 @@ fun SettingsScreen(
                             }
                         }
                         if (!jsonString.isNullOrBlank()) {
-                            showImportConfirmDialog = jsonString
+                            val inspection = backupViewModel.inspectBackupJson(jsonString)
+                            if (inspection.isFailure) {
+                                val reason = inspection.exceptionOrNull()?.localizedMessage
+                                    ?: "The file may be invalid or corrupted."
+                                snackbarHostState.showSnackbar("Unable to read backup: $reason")
+                            } else {
+                                val rows = inspection.getOrThrow()
+                                unmatchedRows = rows
+                                selectedUnmatchedKeys = emptySet()
+                                showUnmatchedReviewDialog = rows.isNotEmpty()
+                                showImportConfirmDialog = jsonString
+                            }
                         } else {
                             snackbarHostState.showSnackbar("Failed to read backup file.")
                         }

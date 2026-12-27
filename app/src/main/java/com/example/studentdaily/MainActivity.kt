@@ -50,8 +50,18 @@ import com.example.studentdaily.ui.viewmodel.*
 
 class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            refreshNotificationPermissionState()
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                refreshNotificationPermissionState()
+            } else {
+                val permanentlyDenied = notificationPrefs.getBoolean("notification_permanently_denied", false)
+                if (!permanentlyDenied && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                    // First permanent denial: remember it and do not prompt again until user changes settings manually
+                    notificationPrefs.edit().putBoolean("notification_permanently_denied", true).apply()
+                } else {
+                    refreshNotificationPermissionState()
+                }
+            }
         }
 
     private var notificationPermissionState by mutableStateOf(NotificationPermissionState.REQUESTABLE)

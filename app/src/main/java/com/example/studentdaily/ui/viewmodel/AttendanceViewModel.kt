@@ -163,9 +163,6 @@ class AttendanceViewModel(
 
     fun calculateLeaveMargin(presentCount: Int, absentCount: Int, targetPercentage: Double = 75.0): LeaveCalculatorResult {
         val total = presentCount + absentCount
-        val currentPct = if (total == 0) 0f else (presentCount.toFloat() / total) * 100f
-        val targetFraction = targetPercentage / 100.0
-
         if (total == 0) {
             return LeaveCalculatorResult(
                 currentPercentage = 0f,
@@ -175,27 +172,52 @@ class AttendanceViewModel(
                 isSafe = true
             )
         }
-
-        return if (currentPct >= targetPercentage) {
-            // How many consecutive classes can we bunk?
-            // (present) / (total + bunk) >= targetFraction => bunk <= (present - target * total) / target
-            val maxBunk = kotlin.math.floor((presentCount - (targetFraction * total)) / targetFraction).toInt()
-            LeaveCalculatorResult(
-                currentPercentage = currentPct,
+        val target = targetPercentage.coerceIn(0.0, 100.0).toInt()
+        if (target == 100) {
+            if (absentCount > 0) {
+                return LeaveCalculatorResult(
+                    currentPercentage = (presentCount * 100 / total).toFloat(),
+                    targetPercentage = targetPercentage,
+                    classesCanBunk = 0,
+                    classesToAttend = Int.MAX_VALUE,
+                    isSafe = false
+                )
+            } else {
+                return LeaveCalculatorResult(
+                    currentPercentage = 100f,
+                    targetPercentage = targetPercentage,
+                    classesCanBunk = 0,
+                    classesToAttend = 0,
+                    isSafe = true
+                )
+            }
+        }
+        val presentL = presentCount.toLong()
+        val absentL = absentCount.toLong()
+        val totalL = total.toLong()
+        val targetL = target.toLong()
+        val presentTimes100 = presentL * 100L
+        val targetTimesTotal = targetL * totalL
+        val diff = targetTimesTotal - presentTimes100
+        if (diff <= 0L) {
+            val maxBunk = (presentTimes100 - targetTimesTotal) / (100L - targetL)
+            val currentPct = (presentL.toDouble() / totalL) * 100.0
+            return LeaveCalculatorResult(
+                currentPercentage = currentPct.toFloat(),
                 targetPercentage = targetPercentage,
-                classesCanBunk = maxOf(0, maxBunk),
+                classesCanBunk = maxOf(0, maxBunk.toInt()),
                 classesToAttend = 0,
                 isSafe = true
             )
         } else {
-            // How many consecutive classes must we attend?
-            // (present + attend) / (total + attend) >= targetFraction => attend >= (target * total - present) / (1 - target)
-            val needed = kotlin.math.ceil(((targetFraction * total) - presentCount) / (1.0 - targetFraction)).toInt()
-            LeaveCalculatorResult(
-                currentPercentage = currentPct,
+            val needed = (diff + (100L - targetL) - 1L) / (100L - targetL)
+            val neededInt = maxOf(1L, needed).toInt()
+            val currentPct = (presentL.toDouble() / totalL) * 100.0
+            return LeaveCalculatorResult(
+                currentPercentage = currentPct.toFloat(),
                 targetPercentage = targetPercentage,
                 classesCanBunk = 0,
-                classesToAttend = maxOf(1, needed),
+                classesToAttend = neededInt,
                 isSafe = false
             )
         }

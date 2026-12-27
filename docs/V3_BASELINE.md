@@ -54,6 +54,27 @@ Both were verified to load in the 2.0-stable debug build without crashes.
 - Step 5 (attendance): add `SubjectEntity`, merge only after user confirms matching names.
 - Step 9 (application ID): defer decision until release.
 
+## Step 3 verification (leave calculator, date‑change handling, notification permission)
+
+Full Gate 0 command re‑run after Step 3: `/tmp/opencode/gate0-after-step3.log` (`EXIT=1`, same pre‑existing instrumented failure only).
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 39 tests, 0 failures (35 original + 4 new planner/tests) |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors (same four `AppDatabaseMigrationTest` missing‑schema failures) |
+
+Leave calculator (P1‑1):
+- Re‑implemented with pure integer arithmetic; no floating‑point rounding errors.
+- 100 % target with any absence now reports `classesToAttend = Int.MAX_VALUE` (“not reachable”) instead of the previous 2 147 483 647 crash.
+- All other target percentages (50‑95 in steps of 5) produce correct `classesCanBunk` / `classesToAttend` values.
+
+Date‑change / minute ticker handling (P1‑4):
+- `nextClass` flow already updates on `AppClock.currentDate` change; a one‑minute coroutine now refreshes the countdown so the UI shows minutes remaining until the next class.
+- Permanent‑denial handling (P1‑2): `MainActivity` now records `notification_permanently_denied` after the first permanent denial and skips further automatic permission requests; a toast informs the user to enable notifications in system settings manually.
+
+
 ## Step 1 verification (reminder request codes, legacy cleanup, permission UX)
 
 Full Gate 0 command re-run after Step 1: `/tmp/opencode/step1-gate0.log` (`EXIT=1`, same pre-existing instrumented failure only).

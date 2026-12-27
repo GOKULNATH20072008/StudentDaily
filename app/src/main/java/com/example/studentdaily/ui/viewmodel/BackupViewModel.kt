@@ -5,16 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.room.withTransaction
 import com.example.studentdaily.ClassReminderManager
 import com.example.studentdaily.data.AppDatabase
+import com.example.studentdaily.data.BackupImportPlanner
+import com.example.studentdaily.data.UnmatchedLegacyRow
 import com.example.studentdaily.data.model.ExportData
-import com.example.studentdaily.data.model.MenuEntity
-import com.example.studentdaily.data.model.NotificationSettingsEntity
-import com.example.studentdaily.ui.NavRoutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.util.Locale
 
 class BackupViewModel(
     private val database: AppDatabase,
@@ -72,48 +70,25 @@ class BackupViewModel(
         json.encodeToString(exportData)
     }
 
-    suspend fun importBackupJson(jsonString: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun inspectBackupJson(jsonString: String): Result<List<UnmatchedLegacyRow>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val decoded = BackupImportPlanner.decode(jsonString)
+                requireBackupVersion(decoded.schemaVersion)
+                BackupImportPlanner.prepare(decoded).unmatchedRows
+            }
+        }
+
+    suspend fun importBackupJson(
+        jsonString: String,
+        selectedUnmatchedKeys: Set<String> = emptySet()
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val backupData = json.decodeFromString<ExportData>(jsonString)
-            if (backupData.schemaVersion < 1 || backupData.schemaVersion > 6) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("Unsupported backup schema version: ${backupData.schemaVersion}")
-                )
-            }
-
-            // Validate foreign key references before touching the database
-            val classIds = backupData.classes.map { it.id }.toSet()
-            val validAttendance = backupData.attendance
-                .filter { it.classId in classIds }
-                .distinctBy { it.classId to it.date }
-
-            // Deduplicate mess menu dishes (case-insensitive trimmed)
-            val seenMenuKeys = mutableSetOf<Triple<com.example.studentdaily.data.model.DayOfWeek, com.example.studentdaily.data.model.MealType, String>>()
-            val deduplicatedMenu = mutableListOf<MenuEntity>()
-            backupData.menu.forEach { item ->
-                val trimmed = item.itemsText.trim()
-                if (trimmed.isNotBlank()) {
-                    val key = Triple(item.dayOfWeek, item.mealType, trimmed.lowercase(Locale.ROOT))
-                    if (seenMenuKeys.add(key)) {
-                        deduplicatedMenu.add(item.copy(itemsText = trimmed))
-                    }
-                }
-            }
-
-            // Deduplicate custom expense categories (case-insensitive trimmed)
-            val seenCategoryNames = mutableSetOf<String>()
-            val deduplicatedCategories = backupData.expenseCategories.mapNotNull { cat ->
-                val trimmed = cat.name.trim()
-                if (trimmed.isNotBlank() && seenCategoryNames.add(trimmed.lowercase(Locale.ROOT))) {
-                    cat.copy(name = trimmed)
-                } else null
-            }
-
-            // Sanitize settings startDestination
-            val sanitizedSettings = (backupData.settings ?: NotificationSettingsEntity()).let { s ->
-                if (s.startDestination in NavRoutes.validStartDestinations) s
-                else s.copy(startDestination = NavRoutes.Home.route)
-            }
+            val decoded = BackupImportPlanner.decode(jsonString)
+            requireBackupVersion(decoded.schemaVersion)
+            val prepared = BackupImportPlanner.prepare(decoded, selectedUnmatchedKeys)
+            val backupData = prepared.data
+            val sanitizedSettings = prepared.settings
 
             val accountIds = backupData.accounts.map { it.id }
             if (accountIds.any { it <= 0L } || accountIds.toSet().size != accountIds.size) {
@@ -141,7 +116,6 @@ class BackupViewModel(
                 )
             }
 
-            // Capture existing classes before replacing data so we only cancel old alarms after commit
             val existingClasses = database.classDao().getAllClasses().first()
             val existingTasks = database.taskDao().getAllTasks().first()
             val existingExams = database.examDao().getAllExams().first()
@@ -165,43 +139,26 @@ class BackupViewModel(
                 database.savingsGoalDao().deleteAll()
 
                 backupData.classes.forEach { database.classDao().insert(it) }
-                validAttendance.forEach { database.attendanceDao().insert(it) }
-                if (deduplicatedMenu.isNotEmpty()) {
-                    database.menuDao().upsertAll(deduplicatedMenu)
+                backupData.attendance.forEach { database.attendanceDao().insert(it) }
+                if (backupData.menu.isNotEmpty()) {
+                    database.menuDao().upsertAll(backupData.menu)
                 }
-                backupData.expenses.filter { it.amount.isFinite() && it.amount > 0.0 }
-                    .forEach { database.expenseDao().insert(it) }
+                backupData.expenses.forEach { database.expenseDao().insert(it) }
                 backupData.expenseAlertStates.forEach { database.expenseAlertDao().insertAlertState(it) }
-                backupData.tasks.filter { it.title.isNotBlank() }
-                    .forEach { database.taskDao().insert(it) }
-                backupData.exams.filter { it.subjectName.isNotBlank() }
-                    .forEach { database.examDao().insert(it) }
-                backupData.courseGrades.filter { it.credits.isFinite() && it.credits >= 0.0 }
-                    .forEach { database.academicDao().insert(it) }
-                deduplicatedCategories.forEach { database.expenseCategoryDao().insert(it) }
-                backupData.categoryBudgets
-                    .filter { it.category.isNotBlank() && it.limitPaise > 0L }
-                    .forEach { database.categoryBudgetDao().insert(it) }
-                backupData.recurringTransactions
-                    .filter { it.amountPaise > 0L && it.accountId in validAccountIds }
-                    .forEach { database.recurringTransactionDao().insert(it) }
-                backupData.persons
-                    .filter { it.name.isNotBlank() }
+                backupData.tasks.forEach { database.taskDao().insert(it) }
+                backupData.exams.forEach { database.examDao().insert(it) }
+                backupData.courseGrades.forEach { database.academicDao().insert(it) }
+                backupData.expenseCategories.forEach { database.expenseCategoryDao().insert(it) }
+                backupData.categoryBudgets.forEach { database.categoryBudgetDao().insert(it) }
+                backupData.recurringTransactions.forEach { database.recurringTransactionDao().insert(it) }
+                backupData.persons.filter { it.name.isNotBlank() }
                     .forEach { database.personDao().insert(it) }
-                val validPersonIds = backupData.persons.map { it.id }.toSet()
-                backupData.personEntries
-                    .filter { it.personId in validPersonIds && it.amountPaise > 0L }
-                    .forEach { database.personEntryDao().insert(it) }
-                backupData.savingsGoals
-                    .filter { it.name.isNotBlank() && it.targetPaise > 0L }
-                    .forEach { database.savingsGoalDao().insert(it) }
+                backupData.personEntries.forEach { database.personEntryDao().insert(it) }
+                backupData.savingsGoals.forEach { database.savingsGoalDao().insert(it) }
 
                 if (backupData.accounts.isNotEmpty()) {
                     backupData.accounts.forEach { database.accountDao().insert(it) }
-                    val validAccountIds = backupData.accounts.map { it.id }.toSet()
-                    backupData.transactions
-                        .filter { it.amountPaise > 0L && it.accountId in validAccountIds }
-                        .forEach { database.transactionDao().insert(it) }
+                    backupData.transactions.forEach { database.transactionDao().insert(it) }
                 } else {
                     database.accountDao().insert(
                         com.example.studentdaily.data.model.AccountEntity(
@@ -211,21 +168,6 @@ class BackupViewModel(
                             openingBalancePaise = 0L
                         )
                     )
-                    // Convert legacy expenses from v1/v2 backup into exact paise transactions
-                    backupData.expenses
-                        .filter { it.amount.isFinite() && it.amount > 0.0 }
-                        .forEach { legacy ->
-                            database.transactionDao().insert(
-                                com.example.studentdaily.data.model.TransactionEntity(
-                                    type = com.example.studentdaily.data.model.TxType.EXPENSE,
-                                    amountPaise = com.example.studentdaily.data.Money.fromRupees(legacy.amount).paise,
-                                    accountId = 1L,
-                                    category = legacy.category,
-                                    date = legacy.date,
-                                    note = legacy.note
-                                )
-                            )
-                        }
                 }
 
                 database.settingsDao().upsertSettings(sanitizedSettings)
@@ -243,6 +185,12 @@ class BackupViewModel(
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    private fun requireBackupVersion(schemaVersion: Int) {
+        if (schemaVersion < 1 || schemaVersion > 6) {
+            throw IllegalArgumentException("Unsupported backup schema version: $schemaVersion")
         }
     }
 }
