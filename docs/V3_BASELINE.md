@@ -212,3 +212,7 @@ Device check on `Pixel_6(AVD) - 14`:
 - All three notifications delivered in order: `Sample Mathematics starts in 1 minutes.`, `Sample Physics starts in 1 minutes.`, `Sample Chemistry starts in 1 minutes.`
 - Edited `Sample Mathematics` via the app UI from `14:52` to `15:05`; `dumpsys alarm` showed the updated `15:04` alarm and the other two classes' alarms remained scheduled.
 - Edited class notification delivered at `15:04`: `Sample Mathematics starts in 1 minutes.` No collisions or dropped reminders.
+
+**Pre-existing test failures**: The 4  failures (11→12, 12→13, 13→14, 14→15) remain because the Room schema JSON files are not fully packaged into the AndroidTest APK classpath. This is a pre-existing configuration issue documented in the baseline.
+
+Pre-existing test failures: The 4 AppDatabaseMigrationTest failures (11-14) remain due to Room schema packaging configuration.
