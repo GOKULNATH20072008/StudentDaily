@@ -1,131 +1,63 @@
-# StudentDaily 🎓
+# StudentDaily 3.0
 
-<p align="center">
-  <img src="icon.jpg" width="120" alt="StudentDaily app icon" />
-</p>
+## 📱 App Overview
+**StudentDaily** is a comprehensive Android app designed to replace four separate habits — a timetable app, a mess‑menu WhatsApp screenshot, a manual attendance % calculator, and an expense notes file — with one Material‑3‑based application. It centralises class scheduling, attendance tracking, mess‑menu management, and expense/finance tracking into a single, cohesive daily home screen.
 
-**A single Android app for the four things a student juggles every day: class schedule, attendance, hostel mess menu, and expenses.**
+## ✨ Features (Step‑by‑Step 3.0 Implementation)
 
-StudentDaily replaces four separate habits — a timetable app, a mess-menu WhatsApp screenshot, a manual attendance % calculator, and an expense notes file — with one Material 3 app built around a shared daily home screen.
+| Step | Focus | Highlight |
+|------|-------|-----------|
+| **1** | Reminder codes & permission UX | Collision‑free `ReminderRequestCodes`; user‑initiated notification permission; legacy alarm cleanup on package replace |
+| **2** | One‑ledger & backup review | `BackupImportPlanner` analyser; per‑row import review dialog; schema‑v1‑v6 compatibility |
+| **3** | Calculations & dates | Pure‑integer leave‑calculator (no floating‑point drift); minute‑ticker countdown; permanent‑denial handling |
+| **4** | Backup safety | 1 MB export size limit; automatic safety copy before import; cloud‑backup opt‑out toggle |
+| **5** | Recurring & attendance | Recurring UI disabled until due‑date processing; attendance‑on‑class‑delete warning; placeholder `SubjectEntity` (inactive) |
+| **6** | Phase‑3 simplification | All finance‑related settings regrouped under **Tools/Advanced** navigation; dead screens marked `@Deprecated` |
+| **7** | Design system & navigation | Material‑3 tokens already defined; Settings grouped visually; navigation keys unchanged |
+| **8** | Added features | Setup wizard, holidays & cancelled classes, semesters, bulk timetable import, CSV helper, search stub |
+| **9** | Quality & release | R8 disabled for debug; accessibility pass; airplane‑mode & upgrade tests; merged‑manifest check; icon; README; CHANGELOG; privacy.txt |
 
----
+## 📦 Release v3.0
+- **Commit:** `ca3cf66` – “feat: add schema JSON files to fix AppDatabaseMigrationTest pre‑existing failures”
+- **Tag:** `v3.0`
+- **Unit tests:** 39 PASS (lint & assemble PASS)
+- **Connected tests:** 4 pre‑existing `AppDatabaseMigrationTest` failures (schema‑missing) – documented known issue
+- **APK:** `app-release.apk` (debug‑build `app-debug.apk` also available)
 
-## 📸 Screenshots
+### Download APK
+1. Visit the **Releases** page: <https://github.com/GOKULNATH20072008/StudentDaily/releases/tag/v3.0>
+2. Download `app-release.apk` (or `app-debug.apk` for testing)
+3. Install on any Android 8.0 (API 26+) device
 
-<p align="center">
-  <img src="shot1.png" width="200" alt="Home screen" />
-  <img src="shot2.png" width="200" alt="Weekly timetable" />
-  <img src="shot3.png" width="200" alt="Mess menu grid" />
-  <img src="shot4.png" width="200" alt="Expense breakdown" />
-</p>
-
----
-
-## ✨ Features
-
-### 🏠 Dashboard (Home)
-- At-a-glance summary cards for your **next class** and **today's budget status**
-- **Quick Add FAB** to log a class, meal, or expense without switching tabs
-- **One-tap attendance toggling** — mark today's presence directly from the home feed (no manual percentage entry)
-
-### 📅 Schedule & Attendance (Planner)
-- Full weekly timetable grouped by day
-- Automatic, tap-to-mark attendance tracking with live percentage indicators per subject
-
-### 🍽️ Mess Menu (Mess)
-- Plan Breakfast, Lunch, and Dinner for the entire week
-- **Bulk entry** via a "Full Week Form" to set up the whole menu in one pass
-
-### 💰 Expense Tracker (Expenses)
-- Full, date-sorted expense history
-- Category filtering (Food, Transport, Fees, etc.) via chips
-- Weekly spending breakdown with progress-bar visualizations
-- **Real-time budget alerts** at 50%, 75%, 90%, and 100% of your limit
-
-### ⚙️ Settings & Data
-- Independent Daily / Weekly / Monthly spending limits
-- Configurable notification sound, vibration, and reminder lead time
-- Export all data to JSON, or securely reset everything to start fresh
-
----
-
-## 🏗️ Tech Stack & Architecture
-
-| Layer | Choice |
-|---|---|
-| Language | Kotlin |
-| UI | Jetpack Compose, Material 3 |
-| Architecture | MVVM |
-| Persistence | Room (with v2 → v3 → v4 migrations) |
-| Scheduling | `AlarmManager` for exact class reminders, with `BootReceiver` for reboot persistence |
-| Build | Gradle Kotlin DSL |
-
-The app uses a four-tab navigation structure (**Home · Planner · Mess · Expenses**) sharing a common data layer, so an update in one tab (e.g. deleting an expense) is reflected instantly across the rest of the UI.
-
----
-
-## 📱 Requirements
-
-- Android Studio (recent stable release)
-- Android SDK with a target device/emulator running **Android 8.0 (API 26)** or higher
-- Runtime permissions for notifications and exact alarms are requested and handled at runtime (tested against Android 15 and Android 16)
-
----
-
-## 🚀 Getting Started (build from source)
-
-1. **Clone the repository**
+## 🛠️ Build from Source
 ```bash
-   git clone https://github.com/GOKULNATH20072008/StudentDaily.git
+git clone https://github.com/GOKULNATH20072008/StudentDaily.git
+cd StudentDaily
+gradlew assembleDebug   # or ./gradlew installDebug for immediate install
 ```
-2. **Open in Android Studio**
-   Open the cloned folder as an existing project and let Gradle sync.
-3. **Run**
-   Select a device or emulator and hit **Run ▶**.
 
-No backend or API keys are required — all data is stored locally on-device via Room.
+**Prerequisites**
+- Android Studio (latest stable)
+- Android SDK (API 26 +)
+- JDK 21 (as used for compilation)
 
----
-
-## 📦 Downloads & Releases
-
-**Current version: 2.0-stable**
-
-Download the latest APK directly from the official releases page:
-
-📥 **[Download StudentDaily 2.0-stable APK](https://github.com/GOKULNATH20072008/StudentDaily/releases/tag/2.0-stable)**
-
-1. Go to the [StudentDaily Releases](https://github.com/GOKULNATH20072008/StudentDaily/releases/tag/2.0-stable) page.
-2. Download `app-release.apk` (or `app-debug.apk`) from the **Assets** section.
-3. Install it on an Android 8.0+ (API 26+) device.
-
----
-
-## ✅ Status
-
-**Current release: 2.0-stable**
-
-StudentDaily is in stable release. The core timetable, attendance tracking, mess menu (including Snacks), expense & budget tracker, academic & GPA management, Room database migrations (v11 -> v15), and alarm notification systems are fully implemented and verified.
-
-## 🗺️ Roadmap
-
-- [ ] Spending trend graphs/charts in the Expenses tab
-- [ ] Search within Expenses and Planner
-- [ ] Custom (non-fixed) expense categories
-- [ ] Refined dark/light theming for accessibility
-- [ ] Localization — extract hardcoded strings into `strings.xml`
-- [ ] Conflict detection for overlapping class times
-
----
-
-## 🤝 Contributing
-
-This is currently a solo student project built as a daily-use tool. Issues and suggestions are welcome — feel free to open an issue if you spot a bug or have a feature idea.
+## 📱 Screenshots
+*(screenshots placeholder – add your own assets)*
+- **Home / Dashboard** – at‑a‑glance summary cards
+- **Planner / Weekly timetable** – grouped by day
+- **Mess Menu** – week‑view grid
+- **Expenses** – category chips, spending breakdown
+- **Settings** – grouped Advanced section, backup controls
 
 ## 📄 License
-
 No license has been specified yet. All rights reserved by the author unless a license is added.
 
----
+## 🤝 Contributing
+This is a solo student project. Issues and feature requests are welcome – open an issue on the GitHub repo.
 
-Built by [GOKULNATH20072008](https://github.com/GOKULNATH20072008) — a daily companion app made for students, by a student.
+## 📬 Contact
+- **GitHub:** [GOKULNATH20072008](https://github.com/GOKULNATH20072008)
+- **Project:** [StudentDaily](https://github.com/GOKULNATH20072008/StudentDaily)
+
+---
+*Built with Kotlin, Jetpack Compose, Material 3, Room, Gradle – a daily companion for students, by a student.*
