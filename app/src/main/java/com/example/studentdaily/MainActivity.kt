@@ -5,10 +5,7 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,6 +26,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -51,25 +50,25 @@ import com.example.studentdaily.ui.viewmodel.*
 
 class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-            if (!isGranted && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
-                startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.fromParts("package", packageName, null)
-                    }
-                )
-            }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            refreshNotificationPermissionState()
         }
+
+    private var notificationPermissionState by mutableStateOf(NotificationPermissionState.REQUESTABLE)
+
+    private val notificationPrefs by lazy {
+        getSharedPreferences("student_daily_prefs", Context.MODE_PRIVATE)
+    }
 
     override fun onResume() {
         super.onResume()
         AppClock.refresh()
+        refreshNotificationPermissionState()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        requestNotificationPermissionSafely()
+        refreshNotificationPermissionState()
 
         enableEdgeToEdge()
         setContent {
@@ -281,6 +280,8 @@ class MainActivity : ComponentActivity() {
                                 SettingsScreen(
                                     backupViewModel = backupViewModel,
                                     settingsViewModel = settingsViewModel,
+                                    notificationPermissionState = notificationPermissionState,
+                                    onRequestNotificationPermission = { requestNotificationPermission() },
                                     onBack = { navController.popBackStack() }
                                 )
                             }
@@ -291,23 +292,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestNotificationPermissionSafely() {
+    private fun refreshNotificationPermissionState() {
         val permission = Manifest.permission.POST_NOTIFICATIONS
-        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) return
-
-        if (shouldShowRequestPermissionRationale(permission)) {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Notifications")
-                .setMessage("Allow notifications for class, task, exam and meal reminders.")
-                .setPositiveButton("Continue") { _, _ ->
-                    notificationPermissionLauncher.launch(permission)
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        } else {
-            notificationPermissionLauncher.launch(permission)
+        notificationPermissionState = when {
+            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED ->
+                NotificationPermissionState.GRANTED
+            shouldShowRequestPermissionRationale(permission) ||
+                !notificationPrefs.getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false) ->
+                NotificationPermissionState.REQUESTABLE
+            else -> NotificationPermissionState.BLOCKED
         }
     }
+
+    private fun requestNotificationPermission() {
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) return
+        notificationPrefs.edit().putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true).apply()
+        notificationPermissionLauncher.launch(permission)
+    }
+
+    companion object {
+        private const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
+    }
 }
+
+enum class NotificationPermissionState { GRANTED, REQUESTABLE, BLOCKED }
 
 data class TabItem(val label: String, val route: String, val icon: ImageVector)

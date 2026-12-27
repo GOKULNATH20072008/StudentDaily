@@ -33,13 +33,19 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val allClasses = database.classDao().getAllClasses().first()
+                val allTasks = database.taskDao().getAllTasks().first()
+                val allExams = database.examDao().getAllExams().first()
                 val settings = database.settingsDao().getSettingsSync() ?: NotificationSettingsEntity()
+
+                if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                    LegacyAlarmCleanup.cancelAllLegacyAlarms(appContext, allClasses, allTasks, allExams)
+                }
 
                 allClasses.forEach { classEntity ->
                     reminderManager.scheduleClassAlarms(classEntity, settings)
                 }
-                database.taskDao().getAllTasks().first().forEach(plannerReminderManager::scheduleTask)
-                database.examDao().getAllExams().first().forEach(plannerReminderManager::scheduleExam)
+                allTasks.forEach(plannerReminderManager::scheduleTask)
+                allExams.forEach(plannerReminderManager::scheduleExam)
                 mealReminderManager.scheduleAll()
             } finally {
                 pendingResult.finish()

@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 6,
+  "classes": [
+    {
+      "id": 1,
+      "subjectName": "Sample Mathematics",
+      "dayOfWeek": "MON",
+      "startTime": "09:00",
+      "endTime": "10:00",
+      "colorInt": null,
+      "classCode": null,
+      "subjectCode": "MAT101"
+    },
+    {
+      "id": 2,
+      "subjectName": "Sample Physics",
+      "dayOfWeek": "TUE",
+      "startTime": "09:00",
+      "endTime": "10:00",
+      "colorInt": null,
+      "classCode": null,
+      "subjectCode": "PHY101"
+    },
+    {
+      "id": 3,
+      "subjectName": "Sample Chemistry",
+      "dayOfWeek": "WED",
+      "startTime": "09:00",
+      "endTime": "10:00",
+      "colorInt": null,
+      "classCode": null,
+      "subjectCode": "CHM101"
+    }
+  ],
+  "attendance": [
+    {
+      "id": 1,
+      "classId": 1,
+      "date": "2026-12-14",
+      "status": "PRESENT"
+    },
+    {
+      "id": 2,
+      "classId": 1,
+      "date": "2026-12-21",
+      "status": "ABSENT"
+    },
+    {
+      "id": 3,
+      "classId": 2,
+      "date": "2026-12-15",
+      "status": "PRESENT"
+    },
+    {
+      "id": 4,
+      "classId": 3,
+      "date": "2026-12-16",
+      "status": "PRESENT"
+    }
+  ],
+  "menu": [
+    {
+      "id": 1,
+      "dayOfWeek": "MON",
+      "mealType": "BREAKFAST",
+      "itemsText": "Sample breakfast"
+    },
+    {
+      "id": 2,
+      "dayOfWeek": "MON",
+      "mealType": "LUNCH",
+      "itemsText": "Sample lunch"
+    },
+    {
+      "id": 3,
+      "dayOfWeek": "TUE",
+      "mealType": "DINNER",
+      "itemsText": "Sample dinner"
+    }
+  ],
+  "expenses": [
+    {
+      "id": 1,
+      "amount": 45.0,
+      "category": "FOOD",
+      "date": "2026-12-14",
+      "note": "Sample lunch"
+    },
+    {
+      "id": 2,
+      "amount": 120.5,
+      "category": "TRANSPORT",
+      "date": "2026-12-15",
+      "note": "Sample bus pass"
+    },
+    {
+      "id": 3,
+      "amount": 80.0,
+      "category": "MESS",
+      "date": "2026-12-16",
+      "note": "Sample mess bill"
+    }
+  ],
+  "settings": {
+    "id": 1,
+    "classRemindersEnabled": true,
+    "reminderMinutesBefore": 10,
+    "notifyClassStart": false,
+    "notifyClassEnd": false,
+    "dailyLimitEnabled": false,
+    "dailyLimit": 0.0,
+    "weeklyLimitEnabled": false,
+    "weeklyLimit": 0.0,
+    "monthlyLimitEnabled": false,
+    "monthlyLimit": 0.0,
+    "threshold50": true,
+    "threshold75": true,
+    "threshold90": true,
+    "threshold100": true,
+    "thresholdOver": true,
+    "soundEnabled": true,
+    "vibrationEnabled": true,
+    "startDestination": "home"
+  },
+  "expenseAlertStates": [],
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Sample assignment",
+      "classId": 1,
+      "dueDate": "2026-12-28",
+      "dueTime": "18:00",
+      "priority": "MEDIUM",
+      "isCompleted": false,
+      "notes": "Sample notes",
+      "reminderEnabled": true
+    }
+  ],
+  "exams": [
+    {
+      "id": 1,
+      "subjectName": "Sample Mathematics",
+      "examDate": "2026-12-30",
+      "examTime": "09:30",
+      "location": "Sample Hall",
+      "totalMarks": 100.0,
+      "notes": "Sample exam",
+      "reminderEnabled": true
+    }
+  ],
+  "courseGrades": [
+    {
+      "id": 1,
+      "semester": 1,
+      "courseCode": "MAT101",
+      "courseName": "Sample Mathematics",
+      "credits": 4.0,
+      "gradePoint": 9.0,
+      "gradeLetter": "A",
+      "internalMarks": 45.0,
+      "examMarks": 45.0,
+      "totalMarks": 90.0
+    }
+  ],
+  "expenseCategories": [
+    {
+      "id": 1,
+      "name": "Books",
+      "isCustom": true
+    }
+  ],
+  "accounts": [
+    {
+      "id": 1,
+      "name": "Sample Cash",
+      "type": "CASH",
+      "openingBalancePaise": 500000,
+      "isArchived": false,
+      "sortOrder": 0,
+      "createdAt": 1765680000000
+    },
+    {
+      "id": 2,
+      "name": "Sample Bank",
+      "type": "BANK",
+      "openingBalancePaise": 1000000,
+      "isArchived": false,
+      "sortOrder": 1,
+      "createdAt": 1765680000000
+    },
+    {
+      "id": 3,
+      "name": "Sample Wallet",
+      "type": "WALLET",
+      "openingBalancePaise": 500000,
+      "isArchived": false,
+      "sortOrder": 2,
+      "createdAt": 1765680000000
+    }
+  ],
+  "transactions": [
+    {
+      "id": 1,
+      "type": "INCOME",
+      "amountPaise": 200000,
+      "accountId": 1,
+      "toAccountId": null,
+      "category": "Allowance",
+      "date": "2026-12-14",
+      "note": "Sample income",
+      "createdAt": 1765680000000
+    },
+    {
+      "id": 2,
+      "type": "EXPENSE",
+      "amountPaise": 4500,
+      "accountId": 1,
+      "toAccountId": null,
+      "category": "Food",
+      "date": "2026-12-14",
+      "note": "Sample lunch",
+      "createdAt": 1765680000000
+    },
+    {
+      "id": 3,
+      "type": "EXPENSE",
+      "amountPaise": 12050,
+      "accountId": 1,
+      "toAccountId": null,
+      "category": "Transport",
+      "date": "2026-12-15",
+      "note": "Sample bus pass",
+      "createdAt": 1765766400000
+    },
+    {
+      "id": 4,
+      "type": "TRANSFER",
+      "amountPaise": 100000,
+      "accountId": 1,
+      "toAccountId": 2,
+      "category": "Transfer",
+      "date": "2026-12-16",
+      "note": "Sample transfer",
+      "createdAt": 1765852800000
+    }
+  ],
+  "categoryBudgets": [
+    {
+      "id": 1,
+      "category": "Food",
+      "limitPaise": 1000000,
+      "period": "MONTHLY",
+      "alertPercent": 80,
+      "isEnabled": true,
+      "createdAt": 1765680000000
+    }
+  ],
+  "recurringTransactions": [
+    {
+      "id": 1,
+      "type": "EXPENSE",
+      "amountPaise": 50000,
+      "accountId": 1,
+      "toAccountId": null,
+      "category": "Mess",
+      "nextDueDate": "2027-01-01",
+      "frequency": "MONTHLY",
+      "note": "Sample recurring",
+      "isEnabled": true,
+      "createdAt": 1765680000000
+    }
+  ],
+  "persons": [
+    {
+      "id": 1,
+      "name": "Sample Friend",
+      "note": "Sample note",
+      "isArchived": false,
+      "createdAt": 1765680000000
+    }
+  ],
+  "personEntries": [
+    {
+      "id": 1,
+      "personId": 1,
+      "direction": "THEY_OWE",
+      "amountPaise": 15000,
+      "date": "2026-12-15",
+      "note": "Sample entry",
+      "isSettled": false,
+      "createdAt": 1765766400000
+    }
+  ],
+  "savingsGoals": [
+    {
+      "id": 1,
+      "name": "Sample Book Fund",
+      "targetPaise": 500000,
+      "currentPaise": 150000,
+      "deadline": "2027-03-01",
+      "isArchived": false,
+      "createdAt": 1765680000000
+    }
+  ]
+}

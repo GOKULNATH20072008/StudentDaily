@@ -1,0 +1,74 @@
+# StudentDaily 3.0 — Gate 0 Baseline
+
+Date: 2026-12-27
+Tag: `v2.0-baseline` (commit `e0a598c`)
+Scope: `studentdaily-updated.zip` worktree (app 2.0-stable, versionCode 2, database v15), including the uncommitted tab-label/icons change present in the uploaded worktree.
+
+## Command
+
+```
+./gradlew testDebugUnitTest lintDebug assembleDebug connectedDebugAndroidTest
+```
+
+Executed through `cmd.exe /c gradlew.bat` from WSL with `JAVA_HOME=C:\Program Files\Android\Android Studio1\jbr` (JBR 25.0.4.1), `GRADLE_USER_HOME=C:\Users\gokul\.gradle`, `ANDROID_HOME=C:\Users\gokul\AppData\Local\Android\Sdk`, Gradle 9.6.0, Android emulator `Pixel_6(AVD) - 14` (API 34).
+
+## Results
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 29 tests, 0 failures |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors |
+
+Full console output recorded at `/tmp/opencode/gate0-baseline.log`.
+
+### Instrumented failures (pre-existing)
+
+All four failures are in `AppDatabaseMigrationTest` (`11→12`, `12→13`, `13→14`, `14→15`):
+
+```
+java.io.FileNotFoundException: Cannot find the schema file in the assets folder.
+Missing file: com.example.studentdaily.data.AppDatabase/11.json (also 12, 13, 14)
+```
+
+The exported schemas exist under `app/schemas/com.example.studentdaily.data.AppDatabase/` but are not packaged into `app/src/androidTest/assets/`. `ExampleInstrumentedTest` (1) and `DatabaseDaoTest` (4) pass.
+
+## Environment note
+
+The debug manifest and SDK are available locally; all dependencies resolved from the local Gradle cache without network access. No source file was changed to produce this baseline.
+
+## Upgrade fixtures
+
+Sanitized 2.0 (database v15, backup schema v6) fixtures with synthetic "Sample ..." data only; no personal data:
+
+- `fixtures/v2.0/sanitized_2.0.db` — captured from a real 2.0-stable install on `Pixel_6(AVD) - 14`, populated with 3 classes, 4 attendance rows, 3 expenses, 3 accounts, 4 transactions (including a transfer), menu, task, exam, grade, budget, recurring rule, person entry, savings goal and settings; WAL checkpointed.
+- `fixtures/v2.0/sanitized_backup_v6.json` — v6 JSON backup with the same rows, keyed to `ExportData`.
+
+Both were verified to load in the 2.0-stable debug build without crashes.
+
+## Decisions recorded for later steps
+
+- Step 2 (unmatched legacy rows): one-time review list; import only user-selected rows (also for old backups).
+- Step 4 (device-to-device transfer): keep `allowBackup` for D2D, disable cloud backup.
+- Step 5 (attendance): add `SubjectEntity`, merge only after user confirms matching names.
+- Step 9 (application ID): defer decision until release.
+
+## Step 1 verification (reminder request codes, legacy cleanup, permission UX)
+
+Full Gate 0 command re-run after Step 1: `/tmp/opencode/step1-gate0.log` (`EXIT=1`, same pre-existing instrumented failure only).
+
+| Task | Result |
+|---|---|
+| `:app:testDebugUnitTest` | PASS — 35 tests, 0 failures |
+| `:app:lintDebug` | PASS |
+| `:app:assembleDebug` | PASS |
+| `:app:connectedDebugAndroidTest` | FAIL — 9 tests, 4 failures, 0 errors (same four `AppDatabaseMigrationTest` missing-schema failures) |
+
+Device check on `Pixel_6(AVD) - 14`:
+
+- Synthetic `Sample ...` classes scheduled 1 minute apart on `SUN`; `POST_NOTIFICATIONS` and `SCHEDULE_EXACT_ALARM` granted.
+- `MY_PACKAGE_REPLACED` (real `adb install -r`) scheduled distinct new-format alarms; `dumpsys alarm` showed consecutive RTC_WAKEUP entries at `14:51`, `14:52`, `14:53`.
+- All three notifications delivered in order: `Sample Mathematics starts in 1 minutes.`, `Sample Physics starts in 1 minutes.`, `Sample Chemistry starts in 1 minutes.`
+- Edited `Sample Mathematics` via the app UI from `14:52` to `15:05`; `dumpsys alarm` showed the updated `15:04` alarm and the other two classes' alarms remained scheduled.
+- Edited class notification delivered at `15:04`: `Sample Mathematics starts in 1 minutes.` No collisions or dropped reminders.

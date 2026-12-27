@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ExportDataCompatibilityTest {
 
@@ -78,5 +79,20 @@ class ExportDataCompatibilityTest {
         assertEquals("Algorithms", decoded.exams.first().subjectName)
         assertEquals("CS101", decoded.courseGrades.first().courseCode)
         assertEquals("Books", decoded.expenseCategories.first().name)
+    }
+
+    @Test
+    fun sanitizedV6UpgradeFixture_decodesWithExpectedRecordCounts() {
+        val fixture = File("../fixtures/v2.0/sanitized_backup_v6.json")
+        assertTrue("sanitized v6 fixture must exist", fixture.exists())
+
+        val decoded = json.decodeFromString<ExportData>(fixture.readText())
+        assertEquals(6, decoded.schemaVersion)
+        assertEquals(3, decoded.classes.size)
+        assertEquals(4, decoded.attendance.size)
+        assertEquals(3, decoded.expenses.size)
+        assertEquals(4, decoded.transactions.size)
+        assertEquals(3, decoded.accounts.size)
+        assertTrue(decoded.settings?.classRemindersEnabled == true)
     }
 }

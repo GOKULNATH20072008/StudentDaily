@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.studentdaily.NotificationPermissionState
 import com.example.studentdaily.ui.viewmodel.BackupViewModel
 import com.example.studentdaily.ui.viewmodel.SettingsViewModel
 import com.example.studentdaily.ui.components.ConfirmActionSheet
@@ -42,6 +43,8 @@ import java.time.format.DateTimeFormatter
 fun SettingsScreen(
     backupViewModel: BackupViewModel,
     settingsViewModel: SettingsViewModel,
+    notificationPermissionState: NotificationPermissionState = NotificationPermissionState.REQUESTABLE,
+    onRequestNotificationPermission: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -491,6 +494,24 @@ fun SettingsScreen(
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
+                    when (notificationPermissionState) {
+                        NotificationPermissionState.GRANTED -> Unit
+                        NotificationPermissionState.REQUESTABLE -> {
+                            Button(
+                                onClick = onRequestNotificationPermission,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Allow Notifications")
+                            }
+                        }
+                        NotificationPermissionState.BLOCKED -> {
+                            Text(
+                                "Notifications are blocked. Enable them in system settings.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    }
                     Text(
                         "Note: On Android 8+, sound and vibration are primarily managed per channel in System Notification Settings.",
                         style = MaterialTheme.typography.labelSmall,
